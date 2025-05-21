@@ -25,7 +25,7 @@ type DropdownCategory = {
   newItemPlaceholder: string;
 };
 
-const initialDropdownCategories: DropdownCategory[] = [
+export const initialDropdownCategories: DropdownCategory[] = [
   {
     id: 'visitTypes',
     title: 'Visit Types',

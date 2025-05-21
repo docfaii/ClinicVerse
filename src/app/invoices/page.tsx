@@ -4,6 +4,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { PlusCircle, FileText, Edit, Trash2, Eye } from "lucide-react";
 import type { SupplierInvoice, DropdownOptionDisplayItem } from "@/types";
@@ -13,10 +14,10 @@ import { useToast } from '@/hooks/use-toast';
 // Assume getDropdownOptions is a utility or context function to fetch these
 // For now, we'll use a placeholder or pass them down if needed.
 // Or, fetch/mock them directly in this page.
-import { initialDropdownCategories as allSettingsCategories } from '@/app/settings/page'; 
+import { initialDropdownCategories } from '@/app/settings/page'; 
 
 const getInvoiceProviders = (): DropdownOptionDisplayItem[] => {
-  const providersCategory = allSettingsCategories.find(cat => cat.id === 'invoiceProviders');
+  const providersCategory = initialDropdownCategories.find(cat => cat.id === 'invoiceProviders');
   return providersCategory ? providersCategory.options : [];
 };
 
@@ -157,6 +158,8 @@ export default function InvoicesPage() {
                     ${invoice.status === InvoiceStatus.Paid ? 'bg-green-500/20 text-green-700 border-green-500' : ''}
                     ${invoice.status === InvoiceStatus.PartiallyPaid ? 'bg-yellow-500/20 text-yellow-700 border-yellow-500' : ''}
                     ${invoice.status === InvoiceStatus.Overdue ? 'bg-red-500/20 text-red-700 border-red-500' : ''}
+                    ${invoice.status === InvoiceStatus.Pending || invoice.status === InvoiceStatus.Draft ? 'bg-blue-500/20 text-blue-700 border-blue-500' : ''}
+                    ${invoice.status === InvoiceStatus.Cancelled ? 'bg-gray-500/20 text-gray-700 border-gray-500' : ''}
                   `}
                   >{invoice.status}</Badge>
                 </div>
