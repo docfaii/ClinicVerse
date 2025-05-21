@@ -1,9 +1,10 @@
+
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"; // Removed DialogFooter for now as it's in AddEditVisitForm
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter as ShadDialogFooter } from "@/components/ui/dialog";
 import { PlusCircle, Users, DollarSign, Beaker, Edit, Trash2 } from "lucide-react";
 import Image from "next/image";
 import type { PatientVisit, PaymentDetail, LabWorkItem } from "@/types";
@@ -12,21 +13,22 @@ import AddEditVisitForm from "@/components/patients/AddEditVisitForm";
 import { useToast } from '@/hooks/use-toast';
 
 // Helper function to calculate total paid amount
-const calculateTotalPaid = (payments: PaymentDetail[]): number => {
+const calculateTotalPaid = (payments: PaymentDetail[] | undefined): number => {
   if (!payments) return 0;
   return payments.reduce((sum, payment) => sum + payment.amountPaid, 0);
 };
 
 // Helper function to determine payment status
-const getPaymentStatus = (totalBill: number, payments: PaymentDetail[]): string => {
+const getPaymentStatus = (totalBill: number, payments: PaymentDetail[] | undefined): string => {
   const totalPaid = calculateTotalPaid(payments);
+  if (totalBill === 0 && totalPaid === 0) return "N/A"; // If bill is 0 and nothing paid
   if (totalPaid >= totalBill) return "Paid";
   if (totalPaid > 0) return "Partially Paid";
   return "Unpaid";
 };
 
 // Helper function to get a summary of lab work statuses
-const getLabWorkSummary = (labItems: LabWorkItem[]): string => {
+const getLabWorkSummary = (labItems: LabWorkItem[] | undefined): string => {
   if (!labItems || labItems.length === 0) return "No Lab Work";
   const pendingCount = labItems.filter(item => item.status === LabWorkStatus.SentToLab || item.status === LabWorkStatus.Pending).length;
   if (pendingCount > 0) return `${pendingCount} item(s) pending`;
@@ -40,6 +42,9 @@ export default function PatientsPage() {
   const [isAddEditVisitDialogOpen, setIsAddEditVisitDialogOpen] = useState(false);
   const [editingVisit, setEditingVisit] = useState<PatientVisit | null>(null);
   const { toast } = useToast();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
 
   // Placeholder data using the new PatientVisit structure
   const [visits, setVisits] = useState<PatientVisit[]>([
@@ -105,21 +110,38 @@ export default function PatientsPage() {
   };
 
   const handleDeleteVisit = (visitId: string) => {
-    setVisits(prev => prev.filter(v => v.id !== visitId));
-    toast({ title: "Visit Deleted", description: `Visit ID ${visitId} has been removed.`});
+    // Basic confirmation dialog
+    if (window.confirm("Are you sure you want to delete this visit?")) {
+      setVisits(prev => prev.filter(v => v.id !== visitId));
+      toast({ title: "Visit Deleted", description: `Visit ID ${visitId} has been removed.`});
+    }
   };
   
   const handleSaveVisit = (visitData: PatientVisit) => {
     if (editingVisit) {
-      setVisits(prev => prev.map(v => v.id === visitData.id ? visitData : v));
+      // Update existing visit
+      setVisits(prev => prev.map(v => (v.id === visitData.id ? { ...visitData, updatedAt: new Date().toISOString() } : v)));
       toast({ title: "Visit Updated", description: `Visit for ${visitData.patientName} has been updated.`});
     } else {
-      setVisits(prev => [{ ...visitData, id: String(Date.now()), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }, ...prev]);
+      // Add new visit
+      const newVisitWithId: PatientVisit = {
+        ...visitData,
+        id: String(Date.now()), // Simple ID generation
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        // Ensure paymentDetails and labWorkItems are initialized if not present
+        paymentDetails: visitData.paymentDetails || [],
+        labWorkItems: visitData.labWorkItems || [],
+      };
+      setVisits(prev => [newVisitWithId, ...prev]);
       toast({ title: "Visit Added", description: `New visit for ${visitData.patientName} has been added.`});
     }
-    setEditingVisit(null);
+    setEditingVisit(null); // Reset editing state
   };
 
+  if (!mounted) {
+    return null; // Or a loading spinner
+  }
 
   return (
     <div className="space-y-6">
@@ -143,7 +165,7 @@ export default function PatientsPage() {
                   <CardTitle className="text-xl">{visit.patientName}</CardTitle>
                   <Users className="h-5 w-5 text-primary" />
                 </div>
-                <CardDescription>Visit Date: {new Date(visit.date).toLocaleDateString()}</CardDescription>
+                <CardDescription>Visit Date: {new Date(visit.date).toLocaleDateString()} {visit.patientId ? `(ID: ${visit.patientId})` : ''}</CardDescription>
               </CardHeader>
               <CardContent className="flex-grow space-y-3">
                 <Image 
@@ -212,8 +234,11 @@ export default function PatientsPage() {
         </Card>
       )}
 
-      <Dialog open={isAddEditVisitDialogOpen} onOpenChange={setIsAddEditVisitDialogOpen}>
-        <DialogContent className="sm:max-w-[600px]">
+      <Dialog open={isAddEditVisitDialogOpen} onOpenChange={(isOpen) => {
+        setIsAddEditVisitDialogOpen(isOpen);
+        if (!isOpen) setEditingVisit(null); // Reset editingVisit when dialog closes
+      }}>
+        <DialogContent className="sm:max-w-[600px]"> {/* Ensure DialogContent is imported from ShadCN */}
           <DialogHeader>
             <DialogTitle>{editingVisit ? "Edit Patient Visit" : "Add New Patient Visit"}</DialogTitle>
             <DialogDescription>
@@ -236,3 +261,5 @@ export default function PatientsPage() {
     </div>
   );
 }
+
+    
