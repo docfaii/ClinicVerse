@@ -8,27 +8,20 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
-import { DollarSign, Palette, ListChecks, UserCog, Bell, Trash2, PlusCircle, Tag, PaletteIcon, SmilePlus } from "lucide-react"; // Added PaletteIcon, SmilePlus
+import { DollarSign, Palette, ListChecks, UserCog, Bell, Trash2, PlusCircle, Tag, PaletteIcon, SmilePlus, CreditCard as CreditCardIcon, Stethoscope, Briefcase, FileText, BuildingIcon } from "lucide-react"; // Added PaletteIcon, SmilePlus
 import { useState, useEffect } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SketchPicker, type ColorResult } from 'react-color'; // Assuming react-color is installed
 import { ScrollArea } from "@/components/ui/scroll-area";
 import * as LucideIcons from 'lucide-react'; // Import all icons
-
-type DropdownOptionItem = {
-  id: string;
-  name: string;
-  icon?: keyof typeof LucideIcons;
-  color?: string;
-  badgeStyle?: 'default' | 'outline' | 'destructive' | 'secondary';
-};
+import type { DropdownOptionDisplayItem } from '@/types';
 
 type DropdownCategory = {
   id: string;
   title: string;
   description: string;
   icon: React.ElementType;
-  options: DropdownOptionItem[];
+  options: DropdownOptionDisplayItem[];
   newItemPlaceholder: string;
 };
 
@@ -49,7 +42,7 @@ const initialDropdownCategories: DropdownCategory[] = [
     id: 'expenseCategories',
     title: 'Expense Categories',
     description: 'Define categories for expenses (e.g., Supplies, Utilities).',
-    icon: CreditCard,
+    icon: CreditCardIcon,
     options: [
       { id: 'ec1', name: 'Medical Supplies', icon: 'ShoppingBag', color: '#f39c12' },
       { id: 'ec2', name: 'Office Utilities', icon: 'Lightbulb' },
@@ -61,7 +54,7 @@ const initialDropdownCategories: DropdownCategory[] = [
     id: 'treatmentTypes',
     title: 'Treatment Types',
     description: 'List specific treatments offered (e.g., Prophylaxis, Root Canal).',
-    icon: Stethoscope, // Using Stethoscope as a placeholder for treatment
+    icon: Stethoscope, 
     options: [
         { id: 'tt1', name: 'Prophylaxis (Cleaning)', icon: 'Sparkles', color: '#1abc9c' },
         { id: 'tt2', name: 'Composite Filling', icon: 'Layers', color: '#34495e' },
@@ -71,8 +64,8 @@ const initialDropdownCategories: DropdownCategory[] = [
   },
   {
     id: 'paymentModes',
-    title: 'Payment Modes',
-    description: 'Define accepted payment methods (e.g., Cash, Card, Insurance).',
+    title: 'Payment Modes (Patient)',
+    description: 'Define accepted patient payment methods (e.g., Cash, Card, Insurance).',
     icon: DollarSign,
     options: [
         { id: 'pm1', name: 'Cash', icon: 'Landmark', color: '#27ae60' },
@@ -81,10 +74,33 @@ const initialDropdownCategories: DropdownCategory[] = [
     ],
     newItemPlaceholder: 'New payment mode',
   },
+  {
+    id: 'labNames',
+    title: 'Lab Names',
+    description: 'Manage list of dental/medical labs used.',
+    icon: Briefcase,
+    options: [
+        { id: 'lab1', name: 'City Dental Lab', icon: 'Building', color: '#7f8c8d' },
+        { id: 'lab2', name: 'Precision Diagnostics', icon: 'FlaskConical', color: '#34495e' },
+    ],
+    newItemPlaceholder: 'New lab name',
+  },
+  {
+    id: 'invoiceProviders', // For Supplier Invoices
+    title: 'Invoice Providers / Suppliers',
+    description: 'Manage list of suppliers or service providers for clinic invoices.',
+    icon: BuildingIcon, 
+    options: [
+        { id: 'prov1', name: 'Dental Supply Co.', icon: 'Truck', color: '#d35400' },
+        { id: 'prov2', name: 'General Utilities Inc.', icon: 'Plug', color: '#c0392b' },
+        { id: 'prov3', name: 'Marketing Solutions Ltd.', icon: 'Lightbulb', color: '#16a085' },
+    ],
+    newItemPlaceholder: 'New provider/supplier name',
+  }
 ];
 
 // Get a list of Lucide icon names
-const lucideIconNames = Object.keys(LucideIcons).filter(key => key !== 'createLucideIcon' && key !== 'LucideIcon') as (keyof typeof LucideIcons)[];
+const lucideIconNames = Object.keys(LucideIcons).filter(key => key !== 'createLucideIcon' && key !== 'LucideIcon' && key !== 'default') as (keyof typeof LucideIcons)[];
 
 
 export default function SettingsPage() {
@@ -126,7 +142,7 @@ export default function SettingsPage() {
   const handleOptionChange = (
     categoryId: string, 
     optionId: string, 
-    field: keyof DropdownOptionItem, 
+    field: keyof DropdownOptionDisplayItem, 
     value: string | undefined | keyof typeof LucideIcons
   ) => {
     const categoryIndex = dropdownCategories.findIndex(cat => cat.id === categoryId);
@@ -256,13 +272,14 @@ export default function SettingsPage() {
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-0">
                          <Select
-                            value={option.icon}
+                            value={option.icon || ''} // Handle undefined value for Select
                             onValueChange={(value) => handleOptionChange(category.id, option.id, 'icon', value as keyof typeof LucideIcons)}
                           >
                             <SelectTrigger className="w-[180px]">
                               <SelectValue placeholder="Select icon" />
                             </SelectTrigger>
-                            <SelectContent className="max-h-60">
+                            <SelectContent className="max-h-60 overflow-y-auto">
+                              <SelectItem value=""><em>No Icon</em></SelectItem>
                               {lucideIconNames.map(iconName => (
                                 <SelectItem key={iconName} value={iconName}>
                                   <div className="flex items-center gap-2">

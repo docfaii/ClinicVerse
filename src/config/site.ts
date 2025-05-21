@@ -1,3 +1,4 @@
+
 import { type NavItem, UserRole } from '@/types';
 import {
   LayoutDashboard,
@@ -7,8 +8,8 @@ import {
   Sparkles,
   Settings,
   BriefcaseMedical,
-  FileText,
-  Building,
+  FileText, // Used for Invoices
+  Building, // Could be used for Suppliers/Providers if specific icon needed
 } from 'lucide-react';
 
 export const siteConfig = {
@@ -28,6 +29,13 @@ export const navMenuItems: NavItem[] = [
     label: 'Patient Visits',
     icon: Users,
     roles: [UserRole.Admin, UserRole.Dentist, UserRole.Receptionist],
+    isQuickAdd: true,
+  },
+  {
+    href: '/invoices',
+    label: 'Supplier Invoices',
+    icon: FileText, // Using FileText for invoices
+    roles: [UserRole.Admin, UserRole.Manager],
     isQuickAdd: true,
   },
   {

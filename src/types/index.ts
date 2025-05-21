@@ -26,15 +26,14 @@ export interface NavItem {
   isQuickAdd?: boolean; // To identify items for the Quick Add menu
 }
 
-// New Enums and Interfaces for Patient Visit Management
-
+// Patient Visit Management Enums and Interfaces
 export enum VisitStatus {
   Scheduled = 'Scheduled',
   Completed = 'Completed',
   Cancelled = 'Cancelled',
   PendingLabWork = 'Pending Lab Work',
   AwaitingPayment = 'Awaiting Payment',
-  FollowUpNeeded = 'Follow-up Needed', // Can be combined with nextAppointmentDate
+  FollowUpNeeded = 'Follow-up Needed',
 }
 
 export enum PaymentMode {
@@ -46,51 +45,51 @@ export enum PaymentMode {
 }
 
 export enum LabWorkStatus {
-  Pending = 'Pending', // Lab work ordered but not yet sent
+  Pending = 'Pending',
   SentToLab = 'Sent to Lab',
   ReceivedFromLab = 'Received from Lab',
-  Fitted = 'Fitted', // If applicable, e.g., crown, denture
+  Fitted = 'Fitted',
   Cancelled = 'Cancelled',
-  NotApplicable = 'N/A', // Default or if no lab work
+  NotApplicable = 'N/A',
 }
 
 export interface PaymentDetail {
   id: string;
   amountPaid: number;
   paymentMode: PaymentMode;
-  transactionId?: string; // Optional, for card/online payments
+  transactionId?: string;
   paymentDate: string; // ISO date string
   notes?: string;
 }
 
 export interface LabWorkItem {
   id: string;
-  labName: string; // e.g., "City Dental Lab"
-  itemName: string; // e.g., "Zirconia Crown #14", "Biopsy Sample Analysis"
+  labName: string;
+  itemName: string;
   sentDate: string; // ISO date string
   expectedReturnDate?: string; // ISO date string
   receivedDate?: string; // ISO date string
   status: LabWorkStatus;
   notes?: string;
-  cost?: number; // Cost of the lab work to the clinic
+  cost?: number;
 }
 
 export interface PatientVisit {
   id: string;
   patientName: string;
-  patientId?: string; // Optional: Link to a global patient record if it exists
-  date: string; // ISO date string of the visit
-  reason: string; // Chief complaint or reason for visit
-  treatmentsPerformed: string[]; // Array of treatment names or codes
-  clinicianNotes?: string; // Raw notes from the clinician
-  aiRefinedNotes?: string; // Notes refined by AI
-  aiSuggestedActions?: string; // Follow-up actions suggested by AI
+  patientId?: string;
+  date: string; // ISO date string
+  reason: string;
+  treatmentsPerformed: string[];
+  clinicianNotes?: string;
+  aiRefinedNotes?: string;
+  aiSuggestedActions?: string;
   paymentDetails: PaymentDetail[];
   totalBillAmount: number;
   labWorkItems: LabWorkItem[];
   status: VisitStatus;
   followUpRequired?: boolean;
-  nextAppointmentDate?: string; // ISO date string for next appointment if any
+  nextAppointmentDate?: string; // ISO date string
   createdAt: string; // ISO date string
   updatedAt: string; // ISO date string
 }
@@ -99,7 +98,49 @@ export interface PatientVisit {
 export type DropdownOptionDisplayItem = {
   id: string;
   name: string;
-  icon?: keyof typeof LucideIcons; // Name of the lucide icon
-  color?: string; // Hex color code
+  icon?: keyof typeof LucideIcons;
+  color?: string;
   badgeStyle?: 'default' | 'outline' | 'destructive' | 'secondary';
 };
+
+// Supplier Invoice Management Enums and Interfaces
+export enum InvoiceStatus {
+  Draft = 'Draft',
+  Pending = 'Pending',
+  PartiallyPaid = 'Partially Paid',
+  Paid = 'Paid',
+  Overdue = 'Overdue',
+  Cancelled = 'Cancelled',
+}
+
+export enum SupplierPaymentMode { // Can be similar to PaymentMode or specific for suppliers
+  BankTransfer = 'Bank Transfer',
+  Cheque = 'Cheque',
+  CreditCard = 'Credit Card', // Clinic's card
+  Other = 'Other',
+}
+
+export interface SupplierInvoicePayment {
+  id: string;
+  paymentDate: string; // ISO date string
+  amountPaid: number;
+  paymentMode: SupplierPaymentMode;
+  referenceNumber?: string;
+  notes?: string;
+}
+
+export interface SupplierInvoice {
+  id: string;
+  invoiceNumber: string;
+  providerId: string; // Links to a DropdownOptionDisplayItem id for invoiceProviders
+  providerName?: string; // Denormalized for display convenience
+  invoiceDate: string; // ISO date string
+  dueDate: string; // ISO date string
+  totalAmount: number;
+  itemsDescription: string; // General description of items/services
+  notes?: string;
+  status: InvoiceStatus;
+  payments: SupplierInvoicePayment[];
+  createdAt: string; // ISO date string
+  updatedAt: string; // ISO date string
+}
