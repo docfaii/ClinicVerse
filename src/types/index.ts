@@ -1,4 +1,6 @@
+
 import type { LucideIcon } from 'lucide-react';
+import type * as LucideIcons from 'lucide-react';
 
 export enum UserRole {
   Admin = 'Admin',
@@ -32,7 +34,7 @@ export enum VisitStatus {
   Cancelled = 'Cancelled',
   PendingLabWork = 'Pending Lab Work',
   AwaitingPayment = 'Awaiting Payment',
-  FollowUpNeeded = 'Follow-up Needed',
+  FollowUpNeeded = 'Follow-up Needed', // Can be combined with nextAppointmentDate
 }
 
 export enum PaymentMode {
@@ -44,33 +46,33 @@ export enum PaymentMode {
 }
 
 export enum LabWorkStatus {
-  Pending = 'Pending',
+  Pending = 'Pending', // Lab work ordered but not yet sent
   SentToLab = 'Sent to Lab',
   ReceivedFromLab = 'Received from Lab',
-  Fitted = 'Fitted',
+  Fitted = 'Fitted', // If applicable, e.g., crown, denture
   Cancelled = 'Cancelled',
-  NotApplicable = 'N/A',
+  NotApplicable = 'N/A', // Default or if no lab work
 }
 
 export interface PaymentDetail {
   id: string;
   amountPaid: number;
   paymentMode: PaymentMode;
-  transactionId?: string;
+  transactionId?: string; // Optional, for card/online payments
   paymentDate: string; // ISO date string
   notes?: string;
 }
 
 export interface LabWorkItem {
   id: string;
-  labName: string;
-  itemName: string; // e.g., "Crown for #14", "Biopsy sample"
+  labName: string; // e.g., "City Dental Lab"
+  itemName: string; // e.g., "Zirconia Crown #14", "Biopsy Sample Analysis"
   sentDate: string; // ISO date string
   expectedReturnDate?: string; // ISO date string
   receivedDate?: string; // ISO date string
   status: LabWorkStatus;
   notes?: string;
-  cost?: number;
+  cost?: number; // Cost of the lab work to the clinic
 }
 
 export interface PatientVisit {
@@ -92,3 +94,12 @@ export interface PatientVisit {
   createdAt: string; // ISO date string
   updatedAt: string; // ISO date string
 }
+
+// For settings page dropdown customization
+export type DropdownOptionDisplayItem = {
+  id: string;
+  name: string;
+  icon?: keyof typeof LucideIcons; // Name of the lucide icon
+  color?: string; // Hex color code
+  badgeStyle?: 'default' | 'outline' | 'destructive' | 'secondary';
+};
