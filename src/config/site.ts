@@ -1,5 +1,5 @@
 
-import { type NavItem, UserRole } from '@/types';
+import { type NavItem, UserRole, UserStatus } from '@/types'; // Added UserStatus
 import {
   LayoutDashboard,
   Users,
@@ -70,8 +70,8 @@ export const quickAddItems: NavItem[] = navMenuItems.filter(item => item.isQuick
 
 // Example user roles and names for login simulation
 export const mockUsers = {
-  'admin@clinic.com': { id: '1', name: 'Dr. Admin', email: 'admin@clinic.com', role: UserRole.Admin, avatar: 'https://placehold.co/100x100' },
-  'manager@clinic.com': { id: '2', name: 'Ms. Manager', email: 'manager@clinic.com', role: UserRole.Manager, avatar: 'https://placehold.co/100x100' },
-  'dentist@clinic.com': { id: '3', name: 'Dr. Dentist', email: 'dentist@clinic.com', role: UserRole.Dentist, avatar: 'https://placehold.co/100x100' },
-  'receptionist@clinic.com': { id: '4', name: 'Mr. Reception', email: 'receptionist@clinic.com', role: UserRole.Receptionist, avatar: 'https://placehold.co/100x100' },
+  'admin@clinic.com': { id: '1', name: 'Dr. Admin', email: 'admin@clinic.com', role: UserRole.Admin, avatar: 'https://placehold.co/100x100', status: UserStatus.Active },
+  'manager@clinic.com': { id: '2', name: 'Ms. Manager', email: 'manager@clinic.com', role: UserRole.Manager, avatar: 'https://placehold.co/100x100', status: UserStatus.Active },
+  'dentist@clinic.com': { id: '3', name: 'Dr. Dentist', email: 'dentist@clinic.com', role: UserRole.Dentist, avatar: 'https://placehold.co/100x100', status: UserStatus.Active },
+  'receptionist@clinic.com': { id: '4', name: 'Mr. Reception', email: 'receptionist@clinic.com', role: UserRole.Receptionist, avatar: 'https://placehold.co/100x100', status: UserStatus.Inactive },
 };

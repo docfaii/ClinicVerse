@@ -8,13 +8,22 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
-import { DollarSign, Palette, ListChecks, UserCog, Bell, Trash2, PlusCircle, Tag, PaletteIcon, SmilePlus, CreditCard as CreditCardIcon, Stethoscope, Briefcase, FileText, BuildingIcon } from "lucide-react"; // Added PaletteIcon, SmilePlus
-import { useState, useEffect } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DollarSign, Palette, ListChecks, UserCog, Bell, Trash2, PlusCircle, Tag, PaletteIcon, SmilePlus, CreditCard as CreditCardIcon, Stethoscope, Briefcase, FileText, BuildingIcon, Edit, UserPlus, Users } from "lucide-react";
+import { useState, useEffect, useMemo } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { SketchPicker, type ColorResult } from 'react-color'; // Assuming react-color is installed
+import { SketchPicker, type ColorResult } from 'react-color';
 import { ScrollArea } from "@/components/ui/scroll-area";
-import * as LucideIcons from 'lucide-react'; // Import all icons
-import type { DropdownOptionDisplayItem } from '@/types';
+import * as LucideIcons from 'lucide-react';
+import type { DropdownOptionDisplayItem, User } from '@/types';
+import { UserRole, UserStatus } from '@/types';
+import { useAuth } from '@/context/AuthContext';
+import { mockUsers as initialMockUsers } from '@/config/site';
+import { useToast } from "@/hooks/use-toast";
+import { useForm, Controller, type SubmitHandler } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 
 type DropdownCategory = {
   id: string;
@@ -99,18 +108,58 @@ export const initialDropdownCategories: DropdownCategory[] = [
   }
 ];
 
-// Get a list of Lucide icon names
 const lucideIconNames = Object.keys(LucideIcons).filter(key => key !== 'createLucideIcon' && key !== 'LucideIcon' && key !== 'default') as (keyof typeof LucideIcons)[];
 
+const userFormSchema = z.object({
+  id: z.string().optional(), // Only present when editing
+  name: z.string().min(2, { message: "Name must be at least 2 characters." }),
+  email: z.string().email({ message: "Invalid email address." }),
+  role: z.nativeEnum(UserRole),
+  status: z.nativeEnum(UserStatus).optional(),
+});
+
+type UserFormInputs = z.infer<typeof userFormSchema>;
 
 export default function SettingsPage() {
+  const { user: currentUser } = useAuth();
+  const { toast } = useToast();
   const [currency, setCurrency] = useState("USD");
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [dropdownCategories, setDropdownCategories] = useState<DropdownCategory[]>(initialDropdownCategories);
   const [newOptionInputs, setNewOptionInputs] = useState<Record<string, string>>({});
   
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+
+  // User Management State
+  const [managedUsers, setManagedUsers] = useState<User[]>([]);
+  const [isInviteUserDialogOpen, setIsInviteUserDialogOpen] = useState(false);
+  const [isEditUserDialogOpen, setIsEditUserDialogOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+
+  const { register: registerUserForm, handleSubmit: handleSubmitUserForm, control: controlUserForm, reset: resetUserForm, formState: { errors: userFormErrors } } = useForm<UserFormInputs>({
+    resolver: zodResolver(userFormSchema),
+  });
+  
+  useEffect(() => {
+    setMounted(true);
+    // Initialize managedUsers from mockUsers (convert object to array)
+    setManagedUsers(Object.values(initialMockUsers));
+  }, []);
+
+  useEffect(() => {
+    if (editingUser) {
+      resetUserForm({
+        id: editingUser.id,
+        name: editingUser.name,
+        email: editingUser.email,
+        role: editingUser.role,
+        status: editingUser.status || UserStatus.Active,
+      });
+    } else {
+      resetUserForm({ name: '', email: '', role: UserRole.Receptionist, status: UserStatus.Active });
+    }
+  }, [editingUser, resetUserForm]);
+
 
   const handleNewOptionInputChange = (categoryId: string, value: string) => {
     setNewOptionInputs(prev => ({ ...prev, [categoryId]: value }));
@@ -127,7 +176,7 @@ export default function SettingsPage() {
       name: newOptionName,
     });
     setDropdownCategories(updatedCategories);
-    setNewOptionInputs(prev => ({ ...prev, [categoryId]: '' })); // Clear input
+    setNewOptionInputs(prev => ({ ...prev, [categoryId]: '' }));
   };
 
   const handleDeleteOption = (categoryId: string, optionId: string) => {
@@ -156,11 +205,56 @@ export default function SettingsPage() {
     setDropdownCategories(updatedCategories);
   };
 
+  const handleInviteUser = () => {
+    setEditingUser(null);
+    resetUserForm({ name: '', email: '', role: UserRole.Receptionist, status: UserStatus.Active });
+    setIsInviteUserDialogOpen(true);
+  };
+
+  const handleEditUser = (userToEdit: User) => {
+    setEditingUser(userToEdit);
+    setIsEditUserDialogOpen(true);
+  };
+
+  const onSaveUser: SubmitHandler<UserFormInputs> = (data) => {
+    if (editingUser) { // Editing existing user
+      setManagedUsers(prevUsers => 
+        prevUsers.map(u => u.id === editingUser.id ? { ...u, ...data, status: data.status || UserStatus.Active } : u)
+      );
+      toast({ title: "User Updated", description: `${data.name}'s details have been updated.` });
+      setIsEditUserDialogOpen(false);
+    } else { // Inviting new user
+      const newUser: User = {
+        id: `user-${Date.now()}`, // Simple unique ID
+        name: data.name,
+        email: data.email,
+        role: data.role,
+        status: data.status || UserStatus.Active,
+        avatar: `https://placehold.co/100x100?text=${data.name.substring(0,2).toUpperCase()}`
+      };
+      setManagedUsers(prevUsers => [newUser, ...prevUsers]);
+      toast({ title: "User Invited", description: `${data.name} has been added.` });
+      setIsInviteUserDialogOpen(false);
+    }
+    setEditingUser(null);
+  };
+
+  const toggleUserStatus = (userId: string) => {
+    setManagedUsers(prevUsers =>
+      prevUsers.map(u =>
+        u.id === userId
+          ? { ...u, status: u.status === UserStatus.Active ? UserStatus.Inactive : UserStatus.Active }
+          : u
+      )
+    );
+    toast({ title: "User Status Updated" });
+  };
+
 
   const renderLucideIcon = (iconName: keyof typeof LucideIcons | undefined, props?: LucideIcons.LucideProps) => {
-    if (!iconName) return <SmilePlus className="h-4 w-4 text-muted-foreground" {...props} />; // Default icon
+    if (!iconName) return <SmilePlus className="h-4 w-4 text-muted-foreground" {...props} />;
     const IconComponent = LucideIcons[iconName] as React.ElementType;
-    if (!IconComponent) return <SmilePlus className="h-4 w-4 text-muted-foreground" {...props} />; // Fallback if name is invalid
+    if (!IconComponent) return <SmilePlus className="h-4 w-4 text-muted-foreground" {...props} />;
     return <IconComponent className="h-4 w-4" {...props} />;
   };
 
@@ -168,12 +262,10 @@ export default function SettingsPage() {
   if (!mounted) {
     return (
       <div className="space-y-8 max-w-4xl mx-auto p-4">
-         {/* Skeleton for page title */}
         <div className="animate-pulse">
           <div className="h-8 bg-muted rounded w-1/3 mb-2"></div>
           <div className="h-4 bg-muted rounded w-1/2"></div>
         </div>
-        {/* Skeleton for cards */}
         {[1,2,3,4].map(i => (
             <div key={i} className="shadow-lg rounded-lg p-6 bg-card animate-pulse">
                 <div className="h-6 bg-muted rounded w-1/4 mb-2"></div>
@@ -187,7 +279,6 @@ export default function SettingsPage() {
       </div>
     );
   }
-
 
   return (
     <ScrollArea className="h-[calc(100vh-var(--header-height,4rem))]">
@@ -205,15 +296,76 @@ export default function SettingsPage() {
         <CardContent className="space-y-4">
           <div>
             <Label htmlFor="profileName">Full Name</Label>
-            <Input id="profileName" defaultValue="Dr. Admin" />
+            <Input id="profileName" defaultValue={currentUser?.name || "User"} />
           </div>
           <div>
             <Label htmlFor="profileEmail">Email Address</Label>
-            <Input id="profileEmail" type="email" defaultValue="admin@clinic.com" />
+            <Input id="profileEmail" type="email" defaultValue={currentUser?.email || ""} readOnly />
           </div>
           <Button>Update Profile</Button>
         </CardContent>
       </Card>
+
+      {/* User Management Card - Visible only to Admins */}
+      {currentUser?.role === UserRole.Admin && (
+        <Card className="shadow-lg">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2"><Users /> User Management</CardTitle>
+              <CardDescription>Manage users, roles, and statuses within your clinic.</CardDescription>
+            </div>
+            <Button onClick={handleInviteUser} size="sm">
+              <UserPlus className="mr-2 h-4 w-4" /> Invite New User
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {managedUsers.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {managedUsers.map((user) => (
+                    <TableRow key={user.id}>
+                      <TableCell className="font-medium">{user.name}</TableCell>
+                      <TableCell>{user.email}</TableCell>
+                      <TableCell>{user.role}</TableCell>
+                      <TableCell>
+                        <Badge variant={user.status === UserStatus.Active ? "default" : "outline"}
+                               className={user.status === UserStatus.Active ? "bg-green-500/20 text-green-700 border-green-500" : "bg-yellow-500/20 text-yellow-700 border-yellow-500"}>
+                          {user.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="icon" onClick={() => handleEditUser(user)} title="Edit User">
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          onClick={() => toggleUserStatus(user.id)}
+                          title={user.status === UserStatus.Active ? "Deactivate User" : "Activate User"}
+                          className={user.status === UserStatus.Active ? "text-destructive hover:text-destructive" : "text-green-600 hover:text-green-600"}
+                        >
+                          <Trash2 className="h-4 w-4" /> {/* Using Trash2 as a stand-in for activate/deactivate toggle */}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p className="text-muted-foreground text-center">No users to display.</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Card className="shadow-lg">
         <CardHeader>
@@ -272,7 +424,7 @@ export default function SettingsPage() {
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-0">
                          <Select
-                            value={option.icon || ''} // Handle undefined value for Select
+                            value={option.icon || ''}
                             onValueChange={(value) => handleOptionChange(category.id, option.id, 'icon', value as keyof typeof LucideIcons)}
                           >
                             <SelectTrigger className="w-[180px]">
@@ -380,5 +532,122 @@ export default function SettingsPage() {
       </Card>
     </div>
     </ScrollArea>
+
+    {/* Invite User Dialog */}
+    <Dialog open={isInviteUserDialogOpen} onOpenChange={setIsInviteUserDialogOpen}>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Invite New User</DialogTitle>
+          <DialogDescription>
+            Enter the details for the new user. They will receive a (simulated) invitation.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmitUserForm(onSaveUser)} className="grid gap-4 py-4">
+          <div>
+            <Label htmlFor="invite-name">Full Name</Label>
+            <Input id="invite-name" {...registerUserForm("name")} />
+            {userFormErrors.name && <p className="text-xs text-destructive mt-1">{userFormErrors.name.message}</p>}
+          </div>
+          <div>
+            <Label htmlFor="invite-email">Email</Label>
+            <Input id="invite-email" type="email" {...registerUserForm("email")} />
+            {userFormErrors.email && <p className="text-xs text-destructive mt-1">{userFormErrors.email.message}</p>}
+          </div>
+          <div>
+            <Label htmlFor="invite-role">Role</Label>
+            <Controller
+              name="role"
+              control={controlUserForm}
+              render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <SelectTrigger id="invite-role">
+                    <SelectValue placeholder="Select role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.values(UserRole).map(role => (
+                      <SelectItem key={role} value={role}>{role}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+             {userFormErrors.role && <p className="text-xs text-destructive mt-1">{userFormErrors.role.message}</p>}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setIsInviteUserDialogOpen(false)}>Cancel</Button>
+            <Button type="submit">Invite User</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+
+    {/* Edit User Dialog */}
+    <Dialog open={isEditUserDialogOpen} onOpenChange={setIsEditUserDialogOpen}>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Edit User: {editingUser?.name}</DialogTitle>
+          <DialogDescription>Update the user's role and status.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmitUserForm(onSaveUser)} className="grid gap-4 py-4">
+          <div>
+            <Label htmlFor="edit-name">Full Name</Label>
+            <Input id="edit-name" {...registerUserForm("name")} />
+             {userFormErrors.name && <p className="text-xs text-destructive mt-1">{userFormErrors.name.message}</p>}
+          </div>
+          <div>
+            <Label htmlFor="edit-email">Email</Label>
+            <Input id="edit-email" type="email" {...registerUserForm("email")} readOnly />
+            {userFormErrors.email && <p className="text-xs text-destructive mt-1">{userFormErrors.email.message}</p>}
+          </div>
+          <div>
+            <Label htmlFor="edit-role">Role</Label>
+            <Controller
+              name="role"
+              control={controlUserForm}
+              render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <SelectTrigger id="edit-role">
+                    <SelectValue placeholder="Select role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.values(UserRole).map(role => (
+                      <SelectItem key={role} value={role}>{role}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            {userFormErrors.role && <p className="text-xs text-destructive mt-1">{userFormErrors.role.message}</p>}
+          </div>
+           <div>
+            <Label htmlFor="edit-status">Status</Label>
+            <Controller
+              name="status"
+              control={controlUserForm}
+              render={({ field }) => (
+                <Select onValueChange={(value) => field.onChange(value as UserStatus)} value={field.value || UserStatus.Active}>
+                  <SelectTrigger id="edit-status">
+                    <SelectValue placeholder="Select status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.values(UserStatus).map(status => (
+                      <SelectItem key={status} value={status}>{status}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            {userFormErrors.status && <p className="text-xs text-destructive mt-1">{userFormErrors.status.message}</p>}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setIsEditUserDialogOpen(false)}>Cancel</Button>
+            <Button type="submit">Save Changes</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+
+  </div>
+  </ScrollArea>
   );
 }

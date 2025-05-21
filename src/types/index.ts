@@ -9,12 +9,18 @@ export enum UserRole {
   Receptionist = 'Receptionist',
 }
 
+export enum UserStatus {
+  Active = 'Active',
+  Inactive = 'Inactive',
+}
+
 export interface User {
   id: string;
   name: string;
   email: string;
   role: UserRole;
   avatar?: string;
+  status?: UserStatus; // Added for Phase 4
 }
 
 export interface NavItem {
