@@ -5,7 +5,7 @@ import type { PatientVisit } from '@/types';
 import { VisitStatus } from '@/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge';
+import { Badge } from '@/components/ui/badge';
 import { Edit, Trash2, DollarSign, Beaker } from "lucide-react";
 import Image from 'next/image';
 import { calculateTotalPaid, getPaymentStatus, getLabWorkSummary } from '@/app/patients/page'; // Assuming these helpers are exported or move them here
@@ -121,3 +121,4 @@ export default function PatientVisitsTable({ visits, onEdit, onDelete }: Patient
     </Table>
   );
 }
+
