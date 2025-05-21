@@ -1,11 +1,20 @@
 
+'use client'; // Added 'use client'
+
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PlusCircle, CreditCard, TrendingUp, TrendingDown } from "lucide-react";
 import Image from "next/image";
-import ExpensesByCategoryChart from "@/components/expenses/ExpensesByCategoryChart"; // New Import
+import ExpensesByCategoryChart from "@/components/expenses/ExpensesByCategoryChart";
+import { useAuth } from "@/context/AuthContext"; // Added useAuth
+import { UserRole } from "@/types"; // Added UserRole
+import { useState, useEffect } from "react"; // Added useState, useEffect
 
 export default function ExpensesPage() {
+  const { user } = useAuth(); // Get current user
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   // Placeholder data
   const expenses = [
     { id: "1", item: "Dental Supplies", amount: 250.00, date: "2024-07-10", category: "Supplies" },
@@ -20,13 +29,34 @@ export default function ExpensesPage() {
   const budget = 5000; // Placeholder budget
   const budgetRemaining = budget - totalExpensesThisMonth;
 
+  const canManageExpenses = user && [UserRole.Admin, UserRole.Manager].includes(user.role);
+
+  if (!mounted) {
+     return (
+      <div className="space-y-6 animate-pulse">
+        <div className="flex items-center justify-between">
+          <div className="h-8 bg-muted rounded w-1/3"></div>
+          {canManageExpenses && <div className="h-10 bg-primary rounded w-40"></div>}
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+            <Card className="shadow-md"><CardHeader><div className="h-4 bg-muted rounded w-1/2"></div></CardHeader><CardContent><div className="h-8 bg-muted rounded w-1/3"></div></CardContent></Card>
+            <Card className="shadow-md"><CardHeader><div className="h-4 bg-muted rounded w-1/2"></div></CardHeader><CardContent><div className="h-8 bg-muted rounded w-1/3"></div></CardContent></Card>
+        </div>
+        <Card><CardHeader><div className="h-6 bg-muted rounded w-1/4"></div></CardHeader><CardContent><div className="h-60 bg-muted rounded"></div></CardContent></Card>
+        <Card><CardHeader><div className="h-6 bg-muted rounded w-1/4"></div></CardHeader><CardContent><div className="h-40 bg-muted rounded"></div></CardContent></Card>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">Expenses Management</h1>
-        <Button>
-          <PlusCircle className="mr-2 h-4 w-4" /> Add New Expense
-        </Button>
+        {canManageExpenses && (
+          <Button>
+            <PlusCircle className="mr-2 h-4 w-4" /> Add New Expense
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -52,7 +82,7 @@ export default function ExpensesPage() {
         </Card>
       </div>
       
-      <ExpensesByCategoryChart expenses={expenses} /> {/* New Chart Component */}
+      <ExpensesByCategoryChart expenses={expenses} />
 
       <Card className="shadow-lg">
         <CardHeader>
@@ -80,7 +110,9 @@ export default function ExpensesPage() {
                   </div>
                   <div className="flex flex-col items-end">
                     <p className="text-lg font-semibold text-destructive">${expense.amount.toFixed(2)}</p>
-                    <Button variant="link" size="sm" className="p-0 h-auto">Edit</Button>
+                    {canManageExpenses && (
+                      <Button variant="link" size="sm" className="p-0 h-auto">Edit</Button>
+                    )}
                   </div>
                 </li>
               ))}

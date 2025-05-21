@@ -160,12 +160,16 @@ export default function SettingsPage() {
     }
   }, [editingUser, resetUserForm]);
 
+  const canManageGlobalSettings = currentUser && [UserRole.Admin, UserRole.Manager].includes(currentUser.role);
+  const isSuperAdmin = currentUser && currentUser.role === UserRole.Admin;
+
 
   const handleNewOptionInputChange = (categoryId: string, value: string) => {
     setNewOptionInputs(prev => ({ ...prev, [categoryId]: value }));
   };
 
   const handleAddOption = (categoryId: string) => {
+    if (!canManageGlobalSettings) return;
     const categoryIndex = dropdownCategories.findIndex(cat => cat.id === categoryId);
     if (categoryIndex === -1 || !newOptionInputs[categoryId]?.trim()) return;
 
@@ -180,6 +184,7 @@ export default function SettingsPage() {
   };
 
   const handleDeleteOption = (categoryId: string, optionId: string) => {
+    if (!canManageGlobalSettings) return;
     const categoryIndex = dropdownCategories.findIndex(cat => cat.id === categoryId);
     if (categoryIndex === -1) return;
 
@@ -194,6 +199,7 @@ export default function SettingsPage() {
     field: keyof DropdownOptionDisplayItem, 
     value: string | undefined | keyof typeof LucideIcons
   ) => {
+    if (!canManageGlobalSettings) return;
     const categoryIndex = dropdownCategories.findIndex(cat => cat.id === categoryId);
     if (categoryIndex === -1) return;
 
@@ -307,7 +313,7 @@ export default function SettingsPage() {
       </Card>
 
       {/* User Management Card - Visible only to Admins */}
-      {currentUser?.role === UserRole.Admin && (
+      {isSuperAdmin && (
         <Card className="shadow-lg">
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
@@ -375,7 +381,7 @@ export default function SettingsPage() {
         <CardContent className="space-y-4">
           <div>
             <Label htmlFor="currency">Default Currency</Label>
-            <Select value={currency} onValueChange={setCurrency}>
+            <Select value={currency} onValueChange={setCurrency} disabled={!canManageGlobalSettings}>
               <SelectTrigger id="currency" className="w-[200px]">
                 <SelectValue placeholder="Select currency" />
               </SelectTrigger>
@@ -417,8 +423,8 @@ export default function SettingsPage() {
                 <li key={option.id} className="flex items-center justify-between p-3 border rounded-md hover:bg-muted/50">
                   <div className="flex items-center gap-3 flex-grow">
                     <Popover>
-                      <PopoverTrigger asChild>
-                        <Button variant="ghost" size="sm" className="p-1 h-auto">
+                      <PopoverTrigger asChild disabled={!canManageGlobalSettings}>
+                        <Button variant="ghost" size="sm" className="p-1 h-auto" disabled={!canManageGlobalSettings}>
                           {renderLucideIcon(option.icon, { style: { color: option.color || 'hsl(var(--foreground))' } })}
                         </Button>
                       </PopoverTrigger>
@@ -448,11 +454,12 @@ export default function SettingsPage() {
                         value={option.name} 
                         onChange={(e) => handleOptionChange(category.id, option.id, 'name', e.target.value)}
                         className="flex-grow h-8"
+                        disabled={!canManageGlobalSettings}
                     />
                     
                     <Popover>
-                        <PopoverTrigger asChild>
-                            <Button variant="outline" size="icon" className="h-8 w-8 p-0 border" style={{ backgroundColor: option.color || 'transparent' }}>
+                        <PopoverTrigger asChild disabled={!canManageGlobalSettings}>
+                            <Button variant="outline" size="icon" className="h-8 w-8 p-0 border" style={{ backgroundColor: option.color || 'transparent' }} disabled={!canManageGlobalSettings}>
                                 <PaletteIcon className="h-4 w-4" style={{ color: option.color ? 'white' : 'hsl(var(--foreground))'}}/>
                             </Button>
                         </PopoverTrigger>
@@ -467,6 +474,7 @@ export default function SettingsPage() {
                      <Select
                         value={option.badgeStyle || 'default'}
                         onValueChange={(value) => handleOptionChange(category.id, option.id, 'badgeStyle', value)}
+                        disabled={!canManageGlobalSettings}
                       >
                         <SelectTrigger className="w-[120px] h-8">
                           <SelectValue placeholder="Style" />
@@ -480,25 +488,31 @@ export default function SettingsPage() {
                       </Select>
 
                   </div>
-                  <Button variant="ghost" size="icon" onClick={() => handleDeleteOption(category.id, option.id)} className="text-destructive hover:text-destructive">
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  {canManageGlobalSettings && (
+                    <Button variant="ghost" size="icon" onClick={() => handleDeleteOption(category.id, option.id)} className="text-destructive hover:text-destructive">
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
-            <Separator />
-            <div className="flex gap-2 mt-1 items-center">
-              <Input
-                id={`new-${category.id}`}
-                placeholder={category.newItemPlaceholder}
-                value={newOptionInputs[category.id] || ''}
-                onChange={(e) => handleNewOptionInputChange(category.id, e.target.value)}
-                className="flex-1"
-              />
-              <Button onClick={() => handleAddOption(category.id)} size="sm">
-                <PlusCircle className="mr-2 h-4 w-4" /> Add
-              </Button>
-            </div>
+            {canManageGlobalSettings && (
+              <>
+                <Separator />
+                <div className="flex gap-2 mt-1 items-center">
+                  <Input
+                    id={`new-${category.id}`}
+                    placeholder={category.newItemPlaceholder}
+                    value={newOptionInputs[category.id] || ''}
+                    onChange={(e) => handleNewOptionInputChange(category.id, e.target.value)}
+                    className="flex-1"
+                  />
+                  <Button onClick={() => handleAddOption(category.id)} size="sm">
+                    <PlusCircle className="mr-2 h-4 w-4" /> Add
+                  </Button>
+                </div>
+              </>
+            )}
           </CardContent>
         </Card>
       ))}

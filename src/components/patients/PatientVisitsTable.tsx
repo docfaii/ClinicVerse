@@ -1,22 +1,27 @@
 
 'use client';
 
-import type { PatientVisit } from '@/types';
+import type { PatientVisit, UserRole as AppUserRole } from '@/types'; // Renamed UserRole to AppUserRole to avoid conflict
 import { VisitStatus } from '@/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from '@/components/ui/badge';
 import { Edit, Trash2, DollarSign, Beaker } from "lucide-react";
 import Image from 'next/image';
-import { calculateTotalPaid, getPaymentStatus, getLabWorkSummary } from '@/app/patients/page'; // Assuming these helpers are exported or move them here
+import { calculateTotalPaid, getPaymentStatus, getLabWorkSummary } from '@/app/patients/page';
 
 interface PatientVisitsTableProps {
   visits: PatientVisit[];
   onEdit: (visit: PatientVisit) => void;
   onDelete: (visitId: string) => void;
+  currentUserRole?: AppUserRole; // Added currentUserRole
 }
 
-export default function PatientVisitsTable({ visits, onEdit, onDelete }: PatientVisitsTableProps) {
+export default function PatientVisitsTable({ visits, onEdit, onDelete, currentUserRole }: PatientVisitsTableProps) {
+  
+  const canEditVisit = currentUserRole && [AppUserRole.Admin, AppUserRole.Dentist, AppUserRole.Receptionist].includes(currentUserRole);
+  const canDeleteVisit = currentUserRole && [AppUserRole.Admin, AppUserRole.Dentist].includes(currentUserRole);
+
   return (
     <Table className="bg-card shadow-lg rounded-lg">
       <TableHeader>
@@ -105,14 +110,18 @@ export default function PatientVisitsTable({ visits, onEdit, onDelete }: Patient
                 </div>
               </TableCell>
               <TableCell className="text-right">
-                <Button variant="ghost" size="icon" onClick={() => onEdit(visit)} className="hover:bg-accent">
-                  <Edit className="h-4 w-4" />
-                  <span className="sr-only">Edit</span>
-                </Button>
-                <Button variant="ghost" size="icon" onClick={() => onDelete(visit.id)} className="text-destructive hover:text-destructive hover:bg-destructive/10">
-                  <Trash2 className="h-4 w-4" />
-                  <span className="sr-only">Delete</span>
-                </Button>
+                {canEditVisit && (
+                  <Button variant="ghost" size="icon" onClick={() => onEdit(visit)} className="hover:bg-accent">
+                    <Edit className="h-4 w-4" />
+                    <span className="sr-only">Edit</span>
+                  </Button>
+                )}
+                {canDeleteVisit && (
+                  <Button variant="ghost" size="icon" onClick={() => onDelete(visit.id)} className="text-destructive hover:text-destructive hover:bg-destructive/10">
+                    <Trash2 className="h-4 w-4" />
+                    <span className="sr-only">Delete</span>
+                  </Button>
+                )}
               </TableCell>
             </TableRow>
           );
@@ -121,4 +130,3 @@ export default function PatientVisitsTable({ visits, onEdit, onDelete }: Patient
     </Table>
   );
 }
-

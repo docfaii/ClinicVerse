@@ -2,15 +2,16 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, CardTitle } from "@/components/ui/card";
+import { Card, CardTitle, CardHeader, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { PlusCircle, Users } from "lucide-react";
-import type { PatientVisit, PaymentDetail, LabWorkItem } from "@/types";
+import { PlusCircle, Users, Edit, Trash2, DollarSign, Beaker } from "lucide-react";
+import type { PatientVisit, PaymentDetail, LabWorkItem, UserRole } from "@/types"; // Added UserRole
 import { VisitStatus, PaymentMode, LabWorkStatus } from "@/types";
 import AddEditVisitForm from "@/components/patients/AddEditVisitForm";
-import PatientVisitsTable from "@/components/patients/PatientVisitsTable"; // New import
+import PatientVisitsTable from "@/components/patients/PatientVisitsTable";
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/context/AuthContext'; // Added useAuth
 
 // Helper function to calculate total paid amount
 export const calculateTotalPaid = (payments: PaymentDetail[] | undefined): number => {
@@ -43,6 +44,8 @@ export default function PatientsPage() {
   const [editingVisit, setEditingVisit] = useState<PatientVisit | null>(null);
   const { toast } = useToast();
   const [mounted, setMounted] = useState(false);
+  const { user } = useAuth(); // Get current user for RBAC
+
   useEffect(() => setMounted(true), []);
 
 
@@ -138,17 +141,33 @@ export default function PatientsPage() {
     setEditingVisit(null); // Reset editing state
   };
 
+  const canAddVisit = user && [UserRole.Admin, UserRole.Dentist, UserRole.Receptionist].includes(user.role);
+
   if (!mounted) {
-    return null; // Or a loading spinner
+    // Skeleton loader or simple null to avoid flicker during auth check
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="flex items-center justify-between">
+          <div className="h-8 bg-muted rounded w-1/3"></div>
+          {canAddVisit && <div className="h-10 bg-primary rounded w-36"></div>}
+        </div>
+        <Card>
+          <CardHeader><div className="h-6 bg-muted rounded w-1/4"></div></CardHeader>
+          <CardContent><div className="h-40 bg-muted rounded"></div></CardContent>
+        </Card>
+      </div>
+    );
   }
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">Patient Visits</h1>
-        <Button onClick={handleAddVisit}>
-          <PlusCircle className="mr-2 h-4 w-4" /> Add New Visit
-        </Button>
+        {canAddVisit && (
+          <Button onClick={handleAddVisit}>
+            <PlusCircle className="mr-2 h-4 w-4" /> Add New Visit
+          </Button>
+        )}
       </div>
       
       {visits.length > 0 ? (
@@ -156,15 +175,18 @@ export default function PatientsPage() {
           visits={visits} 
           onEdit={handleEditVisit} 
           onDelete={handleDeleteVisit}
+          currentUserRole={user?.role}
         />
       ) : (
         <Card className="text-center p-8 shadow-md">
            <Users className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
           <CardTitle className="text-xl mb-2">No Patient Visits Yet</CardTitle>
           <p className="text-muted-foreground mb-4">Start by adding a new patient visit record.</p>
-          <Button onClick={handleAddVisit}>
-            <PlusCircle className="mr-2 h-4 w-4" /> Add First Visit
-          </Button>
+          {canAddVisit && (
+            <Button onClick={handleAddVisit}>
+              <PlusCircle className="mr-2 h-4 w-4" /> Add First Visit
+            </Button>
+          )}
         </Card>
       )}
 

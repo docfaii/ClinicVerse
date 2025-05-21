@@ -1,10 +1,21 @@
+
+'use client'; // Added 'use client'
+
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { PlusCircle, Archive, PackageSearch, AlertTriangle } from "lucide-react";
 import Image from "next/image";
+import { useAuth } from "@/context/AuthContext"; // Added useAuth
+import { UserRole } from "@/types"; // Added UserRole
+import { useState, useEffect } from "react"; // Added useState, useEffect
+
 
 export default function InventoryPage() {
+  const { user } = useAuth(); // Get current user
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   // Placeholder data
   const inventoryItems = [
     { id: "1", name: "Dental Masks", quantity: 150, maxStock: 200, unit: "boxes", lowStockThreshold: 20, imageUrl: "https://placehold.co/80x80", imageHint: "medical masks" },
@@ -13,13 +24,33 @@ export default function InventoryPage() {
     { id: "4", name: "Cotton Rolls", quantity: 250, maxStock: 300, unit: "packs", lowStockThreshold: 50, imageUrl: "https://placehold.co/80x80", imageHint: "dental supplies" },
   ];
 
+  const canManageInventory = user && [UserRole.Admin, UserRole.Manager].includes(user.role);
+
+  if (!mounted) {
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="flex items-center justify-between">
+          <div className="h-8 bg-muted rounded w-1/3"></div>
+          {canManageInventory && <div className="h-10 bg-primary rounded w-36"></div>}
+        </div>
+         <div className="grid gap-4 md:grid-cols-2">
+            <Card className="shadow-md"><CardHeader><div className="h-4 bg-muted rounded w-1/2"></div></CardHeader><CardContent><div className="h-8 bg-muted rounded w-1/3"></div></CardContent></Card>
+            <Card className="shadow-md"><CardHeader><div className="h-4 bg-muted rounded w-1/2"></div></CardHeader><CardContent><div className="h-8 bg-muted rounded w-1/3"></div></CardContent></Card>
+        </div>
+        <Card><CardHeader><div className="h-6 bg-muted rounded w-1/4"></div></CardHeader><CardContent><div className="h-40 bg-muted rounded"></div></CardContent></Card>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">Inventory Management</h1>
-        <Button>
-          <PlusCircle className="mr-2 h-4 w-4" /> Add New Item
-        </Button>
+        {canManageInventory && (
+          <Button>
+            <PlusCircle className="mr-2 h-4 w-4" /> Add New Item
+          </Button>
+        )}
       </div>
       
       <div className="grid gap-4 md:grid-cols-2">
@@ -78,10 +109,12 @@ export default function InventoryPage() {
                         <Progress value={stockPercentage} className={`mt-1 h-2 ${isLowStock ? '[&>div]:bg-destructive' : ''}`} />
                       </div>
                     </div>
-                    <div className="flex gap-2 mt-2 sm:mt-0 sm:ml-4">
-                      <Button variant="outline" size="sm">Details</Button>
-                      <Button variant="outline" size="sm">Adjust Stock</Button>
-                    </div>
+                    {canManageInventory && (
+                      <div className="flex gap-2 mt-2 sm:mt-0 sm:ml-4">
+                        <Button variant="outline" size="sm">Details</Button>
+                        <Button variant="outline" size="sm">Adjust Stock</Button>
+                      </div>
+                    )}
                   </li>
                 );
               })}
