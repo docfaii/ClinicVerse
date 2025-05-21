@@ -36,7 +36,7 @@ export enum VisitStatus {
   FollowUpNeeded = 'Follow-up Needed',
 }
 
-export enum PaymentMode {
+export enum PaymentMode { // For patient payments
   Cash = 'Cash',
   Card = 'Card',
   Insurance = 'Insurance',
@@ -113,10 +113,11 @@ export enum InvoiceStatus {
   Cancelled = 'Cancelled',
 }
 
-export enum SupplierPaymentMode { // Can be similar to PaymentMode or specific for suppliers
+export enum SupplierPaymentMode {
   BankTransfer = 'Bank Transfer',
   Cheque = 'Cheque',
-  CreditCard = 'Credit Card', // Clinic's card
+  CreditCard = 'Credit Card (Clinic)', // Clinic's card used for payment
+  Cash = 'Cash',
   Other = 'Other',
 }
 
@@ -144,4 +145,3 @@ export interface SupplierInvoice {
   createdAt: string; // ISO date string
   updatedAt: string; // ISO date string
 }
-
