@@ -15,6 +15,9 @@ import { useForm, Controller, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useEffect } from 'react';
+import { Link } from 'lucide-react'; // Import Link icon for placeholder
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+
 
 const invoiceSchema = z.object({
   invoiceNumber: z.string().min(1, { message: 'Invoice number is required.' }),
@@ -177,6 +180,28 @@ export default function AddEditInvoiceForm({ invoice, providers, onSave, onCance
           />
           {errors.status && <p className="text-xs text-destructive mt-1">{errors.status.message}</p>}
         </div>
+
+        {/* Placeholder for Linking Inventory Order */}
+        <div className="space-y-1 pt-2">
+            <Label htmlFor="linkInventoryOrder">Link to Inventory Order</Label>
+             <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button type="button" variant="outline" className="w-full justify-start" disabled>
+                    <Link className="mr-2 h-4 w-4" />
+                    Select Inventory Order...
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>This feature will be available once inventory order management is implemented.</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <p className="text-xs text-muted-foreground">
+              Associate this invoice with a specific inventory purchase order. (Future Feature)
+            </p>
+        </div>
+
       </CardContent>
       <DialogFooter className="p-4 border-t">
         <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
@@ -185,3 +210,4 @@ export default function AddEditInvoiceForm({ invoice, providers, onSave, onCance
     </form>
   );
 }
+
