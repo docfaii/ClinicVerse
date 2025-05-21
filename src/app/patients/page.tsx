@@ -1,17 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"; // Removed DialogFooter for now as it's in AddEditVisitForm
 import { PlusCircle, Users, DollarSign, Beaker, Edit, Trash2 } from "lucide-react";
 import Image from "next/image";
 import type { PatientVisit, PaymentDetail, LabWorkItem } from "@/types";
 import { VisitStatus, PaymentMode, LabWorkStatus } from "@/types";
-import AddEditVisitForm from "@/components/patients/AddEditVisitForm"; // Placeholder form
+import AddEditVisitForm from "@/components/patients/AddEditVisitForm"; 
+import { useToast } from '@/hooks/use-toast';
 
 // Helper function to calculate total paid amount
 const calculateTotalPaid = (payments: PaymentDetail[]): number => {
+  if (!payments) return 0;
   return payments.reduce((sum, payment) => sum + payment.amountPaid, 0);
 };
 
@@ -28,13 +30,16 @@ const getLabWorkSummary = (labItems: LabWorkItem[]): string => {
   if (!labItems || labItems.length === 0) return "No Lab Work";
   const pendingCount = labItems.filter(item => item.status === LabWorkStatus.SentToLab || item.status === LabWorkStatus.Pending).length;
   if (pendingCount > 0) return `${pendingCount} item(s) pending`;
-  return "Lab Work Completed";
+  const completedCount = labItems.filter(item => item.status === LabWorkStatus.ReceivedFromLab || item.status === LabWorkStatus.Fitted).length;
+  if (completedCount > 0 && completedCount === labItems.length) return "Lab Work Completed";
+  return "In Progress";
 };
 
 
 export default function PatientsPage() {
   const [isAddEditVisitDialogOpen, setIsAddEditVisitDialogOpen] = useState(false);
   const [editingVisit, setEditingVisit] = useState<PatientVisit | null>(null);
+  const { toast } = useToast();
 
   // Placeholder data using the new PatientVisit structure
   const [visits, setVisits] = useState<PatientVisit[]>([
@@ -100,19 +105,19 @@ export default function PatientsPage() {
   };
 
   const handleDeleteVisit = (visitId: string) => {
-    // Placeholder for delete logic
-    console.log("Deleting visit:", visitId);
     setVisits(prev => prev.filter(v => v.id !== visitId));
-    // Add toast notification here
+    toast({ title: "Visit Deleted", description: `Visit ID ${visitId} has been removed.`});
   };
   
   const handleSaveVisit = (visitData: PatientVisit) => {
     if (editingVisit) {
       setVisits(prev => prev.map(v => v.id === visitData.id ? visitData : v));
+      toast({ title: "Visit Updated", description: `Visit for ${visitData.patientName} has been updated.`});
     } else {
-      setVisits(prev => [...prev, { ...visitData, id: String(Date.now()) }]); // Simple ID generation
+      setVisits(prev => [{ ...visitData, id: String(Date.now()), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }, ...prev]);
+      toast({ title: "Visit Added", description: `New visit for ${visitData.patientName} has been added.`});
     }
-    // Add toast notification here
+    setEditingVisit(null);
   };
 
 
@@ -170,7 +175,7 @@ export default function PatientsPage() {
                     paymentStatus === "Partially Paid" ? "text-orange-500" :
                     "text-red-600"
                   }`}>
-                    {paymentStatus} (${totalPaid}/${visit.totalBillAmount})
+                    {paymentStatus} (${totalPaid.toFixed(2)}/${visit.totalBillAmount.toFixed(2)})
                   </span>
                 </div>
                 <div className="flex items-center text-sm">
@@ -221,7 +226,10 @@ export default function PatientsPage() {
               handleSaveVisit(data);
               setIsAddEditVisitDialogOpen(false);
             }} 
-            onCancel={() => setIsAddEditVisitDialogOpen(false)} 
+            onCancel={() => {
+              setIsAddEditVisitDialogOpen(false);
+              setEditingVisit(null);
+            }} 
           />
         </DialogContent>
       </Dialog>
