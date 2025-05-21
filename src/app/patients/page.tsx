@@ -1,66 +1,230 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+'use client';
+
+import { useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Users } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { PlusCircle, Users, DollarSign, Beaker, Edit, Trash2 } from "lucide-react";
 import Image from "next/image";
+import type { PatientVisit, PaymentDetail, LabWorkItem } from "@/types";
+import { VisitStatus, PaymentMode, LabWorkStatus } from "@/types";
+import AddEditVisitForm from "@/components/patients/AddEditVisitForm"; // Placeholder form
+
+// Helper function to calculate total paid amount
+const calculateTotalPaid = (payments: PaymentDetail[]): number => {
+  return payments.reduce((sum, payment) => sum + payment.amountPaid, 0);
+};
+
+// Helper function to determine payment status
+const getPaymentStatus = (totalBill: number, payments: PaymentDetail[]): string => {
+  const totalPaid = calculateTotalPaid(payments);
+  if (totalPaid >= totalBill) return "Paid";
+  if (totalPaid > 0) return "Partially Paid";
+  return "Unpaid";
+};
+
+// Helper function to get a summary of lab work statuses
+const getLabWorkSummary = (labItems: LabWorkItem[]): string => {
+  if (!labItems || labItems.length === 0) return "No Lab Work";
+  const pendingCount = labItems.filter(item => item.status === LabWorkStatus.SentToLab || item.status === LabWorkStatus.Pending).length;
+  if (pendingCount > 0) return `${pendingCount} item(s) pending`;
+  return "Lab Work Completed";
+};
+
 
 export default function PatientsPage() {
-  // Placeholder data
-  const visits = [
-    { id: "1", patientName: "John Doe", date: "2024-07-15", reason: "Check-up", status: "Completed" },
-    { id: "2", patientName: "Jane Smith", date: "2024-07-16", reason: "Filling", status: "Scheduled" },
-    { id: "3", patientName: "Alice Brown", date: "2024-07-16", reason: "Toothache", status: "Scheduled" },
-  ];
+  const [isAddEditVisitDialogOpen, setIsAddEditVisitDialogOpen] = useState(false);
+  const [editingVisit, setEditingVisit] = useState<PatientVisit | null>(null);
+
+  // Placeholder data using the new PatientVisit structure
+  const [visits, setVisits] = useState<PatientVisit[]>([
+    {
+      id: "1",
+      patientName: "John Doe",
+      patientId: "P001",
+      date: new Date().toISOString(),
+      reason: "Annual Check-up & Cleaning",
+      treatmentsPerformed: ["Prophylaxis", "Bitewing X-Rays"],
+      clinicianNotes: "Patient reports no issues. Gums healthy. Advised regular flossing.",
+      paymentDetails: [{ id: "pd1", amountPaid: 150, paymentMode: PaymentMode.Card, paymentDate: new Date().toISOString() }],
+      totalBillAmount: 150,
+      labWorkItems: [],
+      status: VisitStatus.Completed,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      id: "2",
+      patientName: "Jane Smith",
+      patientId: "P002",
+      date: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days ago
+      reason: "Filling for #14",
+      treatmentsPerformed: ["Composite Filling (MOD) #14"],
+      clinicianNotes: "Deep caries removed. Patient tolerated procedure well. Post-op instructions given.",
+      paymentDetails: [{ id: "pd2", amountPaid: 200, paymentMode: PaymentMode.Insurance, paymentDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString() }, {id: "pd3", amountPaid: 50, paymentMode: PaymentMode.Cash, paymentDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()}],
+      totalBillAmount: 250,
+      labWorkItems: [],
+      status: VisitStatus.Completed,
+      followUpRequired: true,
+      nextAppointmentDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), // 1 week from now
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      id: "3",
+      patientName: "Alice Brown",
+      patientId: "P003",
+      date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(), // 3 days from now
+      reason: "Consultation for Crown",
+      treatmentsPerformed: ["Consultation", "Impression for Crown #3"],
+      clinicianNotes: "Patient needs crown on #3. Impression taken and sent to lab.",
+      paymentDetails: [{ id: "pd4", amountPaid: 50, paymentMode: PaymentMode.Cash, paymentDate: new Date().toISOString() }],
+      totalBillAmount: 800, // Crown is expensive
+      labWorkItems: [
+        { id: "lw1", labName: "Dental Creations Lab", itemName: "Zirconia Crown #3", sentDate: new Date().toISOString(), expectedReturnDate: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(), status: LabWorkStatus.SentToLab, cost: 300 }
+      ],
+      status: VisitStatus.PendingLabWork,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+  ]);
+
+  const handleAddVisit = () => {
+    setEditingVisit(null);
+    setIsAddEditVisitDialogOpen(true);
+  };
+
+  const handleEditVisit = (visit: PatientVisit) => {
+    setEditingVisit(visit);
+    setIsAddEditVisitDialogOpen(true);
+  };
+
+  const handleDeleteVisit = (visitId: string) => {
+    // Placeholder for delete logic
+    console.log("Deleting visit:", visitId);
+    setVisits(prev => prev.filter(v => v.id !== visitId));
+    // Add toast notification here
+  };
+  
+  const handleSaveVisit = (visitData: PatientVisit) => {
+    if (editingVisit) {
+      setVisits(prev => prev.map(v => v.id === visitData.id ? visitData : v));
+    } else {
+      setVisits(prev => [...prev, { ...visitData, id: String(Date.now()) }]); // Simple ID generation
+    }
+    // Add toast notification here
+  };
+
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">Patient Visits</h1>
-        <Button>
+        <Button onClick={handleAddVisit}>
           <PlusCircle className="mr-2 h-4 w-4" /> Add New Visit
         </Button>
       </div>
       
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {visits.map((visit) => (
-          <Card key={visit.id} className="shadow-lg">
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-xl">{visit.patientName}</CardTitle>
-                <Users className="h-5 w-5 text-primary" />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <Image 
-                src="https://placehold.co/300x150" 
-                alt={`Visit for ${visit.patientName}`} 
-                width={300} 
-                height={150} 
-                className="mb-4 w-full rounded-md object-cover aspect-video"
-                data-ai-hint="patient consultation"
-              />
-              <p className="text-sm text-muted-foreground"><strong>Date:</strong> {visit.date}</p>
-              <p className="text-sm text-muted-foreground"><strong>Reason:</strong> {visit.reason}</p>
-              <p className="text-sm">
-                <strong>Status:</strong> 
-                <span className={`ml-1 font-semibold ${visit.status === "Completed" ? "text-green-600" : "text-blue-600"}`}>
-                  {visit.status}
-                </span>
-              </p>
-              <Button variant="outline" size="sm" className="mt-4 w-full">View Details</Button>
-            </CardContent>
-          </Card>
-        ))}
+        {visits.map((visit) => {
+          const paymentStatus = getPaymentStatus(visit.totalBillAmount, visit.paymentDetails);
+          const labSummary = getLabWorkSummary(visit.labWorkItems);
+          const totalPaid = calculateTotalPaid(visit.paymentDetails);
+
+          return (
+            <Card key={visit.id} className="shadow-lg flex flex-col">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-xl">{visit.patientName}</CardTitle>
+                  <Users className="h-5 w-5 text-primary" />
+                </div>
+                <CardDescription>Visit Date: {new Date(visit.date).toLocaleDateString()}</CardDescription>
+              </CardHeader>
+              <CardContent className="flex-grow space-y-3">
+                <Image 
+                  src={`https://placehold.co/300x150?text=${encodeURIComponent(visit.patientName)}`} 
+                  alt={`Visit for ${visit.patientName}`} 
+                  width={300} 
+                  height={150} 
+                  className="mb-3 w-full rounded-md object-cover aspect-video"
+                  data-ai-hint="patient chart dental"
+                />
+                <p className="text-sm"><strong>Reason:</strong> {visit.reason}</p>
+                <p className="text-sm"><strong>Treatments:</strong> {visit.treatmentsPerformed.join(', ')}</p>
+                <p className="text-sm">
+                  <strong>Status:</strong> 
+                  <span className={`ml-1 font-semibold ${
+                    visit.status === VisitStatus.Completed ? "text-green-600" : 
+                    visit.status === VisitStatus.PendingLabWork ? "text-yellow-600" :
+                    visit.status === VisitStatus.Scheduled ? "text-blue-600" :
+                    "text-muted-foreground"
+                  }`}>
+                    {visit.status}
+                  </span>
+                </p>
+                <div className="flex items-center text-sm">
+                  <DollarSign className="mr-1 h-4 w-4 text-green-500" />
+                  <strong>Payment:</strong> 
+                  <span className={`ml-1 font-semibold ${
+                    paymentStatus === "Paid" ? "text-green-600" :
+                    paymentStatus === "Partially Paid" ? "text-orange-500" :
+                    "text-red-600"
+                  }`}>
+                    {paymentStatus} (${totalPaid}/${visit.totalBillAmount})
+                  </span>
+                </div>
+                <div className="flex items-center text-sm">
+                  <Beaker className="mr-1 h-4 w-4 text-purple-500" />
+                  <strong>Lab Work:</strong> 
+                  <span className="ml-1">{labSummary}</span>
+                </div>
+                 {visit.followUpRequired && (
+                  <p className="text-sm text-orange-600 font-semibold">Follow-up Required {visit.nextAppointmentDate ? `(Next: ${new Date(visit.nextAppointmentDate).toLocaleDateString()})` : ''}</p>
+                )}
+              </CardContent>
+              <CardFooter className="border-t pt-4 mt-auto">
+                <div className="flex w-full justify-end gap-2">
+                  <Button variant="outline" size="sm" onClick={() => handleEditVisit(visit)}>
+                    <Edit className="mr-1 h-3 w-3" /> Edit
+                  </Button>
+                  <Button variant="destructive" size="sm" onClick={() => handleDeleteVisit(visit.id)}>
+                    <Trash2 className="mr-1 h-3 w-3" /> Delete
+                  </Button>
+                </div>
+              </CardFooter>
+            </Card>
+          );
+        })}
       </div>
        {visits.length === 0 && (
         <Card className="text-center p-8 shadow-md">
            <Users className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
           <CardTitle className="text-xl mb-2">No Patient Visits Yet</CardTitle>
           <p className="text-muted-foreground mb-4">Start by adding a new patient visit record.</p>
-          <Button>
+          <Button onClick={handleAddVisit}>
             <PlusCircle className="mr-2 h-4 w-4" /> Add First Visit
           </Button>
         </Card>
       )}
+
+      <Dialog open={isAddEditVisitDialogOpen} onOpenChange={setIsAddEditVisitDialogOpen}>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle>{editingVisit ? "Edit Patient Visit" : "Add New Patient Visit"}</DialogTitle>
+            <DialogDescription>
+              {editingVisit ? "Update the details for this patient visit." : "Enter the details for the new patient visit."}
+            </DialogDescription>
+          </DialogHeader>
+          <AddEditVisitForm 
+            visit={editingVisit} 
+            onSave={(data) => {
+              handleSaveVisit(data);
+              setIsAddEditVisitDialogOpen(false);
+            }} 
+            onCancel={() => setIsAddEditVisitDialogOpen(false)} 
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
