@@ -1,7 +1,9 @@
+
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PlusCircle, CreditCard, TrendingUp, TrendingDown } from "lucide-react";
 import Image from "next/image";
+import ExpensesByCategoryChart from "@/components/expenses/ExpensesByCategoryChart"; // New Import
 
 export default function ExpensesPage() {
   // Placeholder data
@@ -9,7 +11,14 @@ export default function ExpensesPage() {
     { id: "1", item: "Dental Supplies", amount: 250.00, date: "2024-07-10", category: "Supplies" },
     { id: "2", item: "Electricity Bill", amount: 85.50, date: "2024-07-05", category: "Utilities" },
     { id: "3", item: "New Equipment", amount: 1200.00, date: "2024-07-01", category: "Equipment" },
+    { id: "4", item: "Marketing Campaign", amount: 300.00, date: "2024-07-15", category: "Marketing" },
+    { id: "5", item: "Office Rent", amount: 500.00, date: "2024-07-01", category: "Rent" },
+    { id: "6", item: "Software Subscription", amount: 50.00, date: "2024-07-01", category: "Software" },
   ];
+
+  const totalExpensesThisMonth = expenses.reduce((sum, exp) => sum + exp.amount, 0);
+  const budget = 5000; // Placeholder budget
+  const budgetRemaining = budget - totalExpensesThisMonth;
 
   return (
     <div className="space-y-6">
@@ -27,8 +36,8 @@ export default function ExpensesPage() {
             <TrendingDown className="h-4 w-4 text-destructive" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">$1535.50</div>
-            <p className="text-xs text-muted-foreground">+5.2% from last month</p>
+            <div className="text-2xl font-bold">${totalExpensesThisMonth.toFixed(2)}</div>
+            {/* <p className="text-xs text-muted-foreground">+5.2% from last month</p> */}
           </CardContent>
         </Card>
         <Card className="shadow-md">
@@ -37,12 +46,14 @@ export default function ExpensesPage() {
             <TrendingUp className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">$3464.50</div>
-            <p className="text-xs text-muted-foreground">out of $5000.00 budget</p>
+            <div className="text-2xl font-bold">${budgetRemaining.toFixed(2)}</div>
+            <p className="text-xs text-muted-foreground">out of ${budget.toFixed(2)} budget</p>
           </CardContent>
         </Card>
       </div>
       
+      <ExpensesByCategoryChart expenses={expenses} /> {/* New Chart Component */}
+
       <Card className="shadow-lg">
         <CardHeader>
           <CardTitle>Expense List</CardTitle>
@@ -85,4 +96,3 @@ export default function ExpensesPage() {
     </div>
   );
 }
-
