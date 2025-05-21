@@ -2,24 +2,24 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter as ShadDialogFooter } from "@/components/ui/dialog";
-import { PlusCircle, Users, DollarSign, Beaker, Edit, Trash2 } from "lucide-react";
-import Image from "next/image";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { PlusCircle, Users } from "lucide-react";
 import type { PatientVisit, PaymentDetail, LabWorkItem } from "@/types";
 import { VisitStatus, PaymentMode, LabWorkStatus } from "@/types";
-import AddEditVisitForm from "@/components/patients/AddEditVisitForm"; 
+import AddEditVisitForm from "@/components/patients/AddEditVisitForm";
+import PatientVisitsTable from "@/components/patients/PatientVisitsTable"; // New import
 import { useToast } from '@/hooks/use-toast';
 
 // Helper function to calculate total paid amount
-const calculateTotalPaid = (payments: PaymentDetail[] | undefined): number => {
+export const calculateTotalPaid = (payments: PaymentDetail[] | undefined): number => {
   if (!payments) return 0;
   return payments.reduce((sum, payment) => sum + payment.amountPaid, 0);
 };
 
 // Helper function to determine payment status
-const getPaymentStatus = (totalBill: number, payments: PaymentDetail[] | undefined): string => {
+export const getPaymentStatus = (totalBill: number, payments: PaymentDetail[] | undefined): string => {
   const totalPaid = calculateTotalPaid(payments);
   if (totalBill === 0 && totalPaid === 0) return "N/A"; // If bill is 0 and nothing paid
   if (totalPaid >= totalBill) return "Paid";
@@ -28,7 +28,7 @@ const getPaymentStatus = (totalBill: number, payments: PaymentDetail[] | undefin
 };
 
 // Helper function to get a summary of lab work statuses
-const getLabWorkSummary = (labItems: LabWorkItem[] | undefined): string => {
+export const getLabWorkSummary = (labItems: LabWorkItem[] | undefined): string => {
   if (!labItems || labItems.length === 0) return "No Lab Work";
   const pendingCount = labItems.filter(item => item.status === LabWorkStatus.SentToLab || item.status === LabWorkStatus.Pending).length;
   if (pendingCount > 0) return `${pendingCount} item(s) pending`;
@@ -129,7 +129,6 @@ export default function PatientsPage() {
         id: String(Date.now()), // Simple ID generation
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-        // Ensure paymentDetails and labWorkItems are initialized if not present
         paymentDetails: visitData.paymentDetails || [],
         labWorkItems: visitData.labWorkItems || [],
       };
@@ -152,78 +151,13 @@ export default function PatientsPage() {
         </Button>
       </div>
       
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {visits.map((visit) => {
-          const paymentStatus = getPaymentStatus(visit.totalBillAmount, visit.paymentDetails);
-          const labSummary = getLabWorkSummary(visit.labWorkItems);
-          const totalPaid = calculateTotalPaid(visit.paymentDetails);
-
-          return (
-            <Card key={visit.id} className="shadow-lg flex flex-col">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-xl">{visit.patientName}</CardTitle>
-                  <Users className="h-5 w-5 text-primary" />
-                </div>
-                <CardDescription>Visit Date: {new Date(visit.date).toLocaleDateString()} {visit.patientId ? `(ID: ${visit.patientId})` : ''}</CardDescription>
-              </CardHeader>
-              <CardContent className="flex-grow space-y-3">
-                <Image 
-                  src={`https://placehold.co/300x150?text=${encodeURIComponent(visit.patientName)}`} 
-                  alt={`Visit for ${visit.patientName}`} 
-                  width={300} 
-                  height={150} 
-                  className="mb-3 w-full rounded-md object-cover aspect-video"
-                  data-ai-hint="patient chart dental"
-                />
-                <p className="text-sm"><strong>Reason:</strong> {visit.reason}</p>
-                <p className="text-sm"><strong>Treatments:</strong> {visit.treatmentsPerformed.join(', ')}</p>
-                <p className="text-sm">
-                  <strong>Status:</strong> 
-                  <span className={`ml-1 font-semibold ${
-                    visit.status === VisitStatus.Completed ? "text-green-600" : 
-                    visit.status === VisitStatus.PendingLabWork ? "text-yellow-600" :
-                    visit.status === VisitStatus.Scheduled ? "text-blue-600" :
-                    "text-muted-foreground"
-                  }`}>
-                    {visit.status}
-                  </span>
-                </p>
-                <div className="flex items-center text-sm">
-                  <DollarSign className="mr-1 h-4 w-4 text-green-500" />
-                  <strong>Payment:</strong> 
-                  <span className={`ml-1 font-semibold ${
-                    paymentStatus === "Paid" ? "text-green-600" :
-                    paymentStatus === "Partially Paid" ? "text-orange-500" :
-                    "text-red-600"
-                  }`}>
-                    {paymentStatus} (${totalPaid.toFixed(2)}/${visit.totalBillAmount.toFixed(2)})
-                  </span>
-                </div>
-                <div className="flex items-center text-sm">
-                  <Beaker className="mr-1 h-4 w-4 text-purple-500" />
-                  <strong>Lab Work:</strong> 
-                  <span className="ml-1">{labSummary}</span>
-                </div>
-                 {visit.followUpRequired && (
-                  <p className="text-sm text-orange-600 font-semibold">Follow-up Required {visit.nextAppointmentDate ? `(Next: ${new Date(visit.nextAppointmentDate).toLocaleDateString()})` : ''}</p>
-                )}
-              </CardContent>
-              <CardFooter className="border-t pt-4 mt-auto">
-                <div className="flex w-full justify-end gap-2">
-                  <Button variant="outline" size="sm" onClick={() => handleEditVisit(visit)}>
-                    <Edit className="mr-1 h-3 w-3" /> Edit
-                  </Button>
-                  <Button variant="destructive" size="sm" onClick={() => handleDeleteVisit(visit.id)}>
-                    <Trash2 className="mr-1 h-3 w-3" /> Delete
-                  </Button>
-                </div>
-              </CardFooter>
-            </Card>
-          );
-        })}
-      </div>
-       {visits.length === 0 && (
+      {visits.length > 0 ? (
+        <PatientVisitsTable 
+          visits={visits} 
+          onEdit={handleEditVisit} 
+          onDelete={handleDeleteVisit}
+        />
+      ) : (
         <Card className="text-center p-8 shadow-md">
            <Users className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
           <CardTitle className="text-xl mb-2">No Patient Visits Yet</CardTitle>
@@ -236,9 +170,9 @@ export default function PatientsPage() {
 
       <Dialog open={isAddEditVisitDialogOpen} onOpenChange={(isOpen) => {
         setIsAddEditVisitDialogOpen(isOpen);
-        if (!isOpen) setEditingVisit(null); // Reset editingVisit when dialog closes
+        if (!isOpen) setEditingVisit(null); 
       }}>
-        <DialogContent className="sm:max-w-[600px]"> {/* Ensure DialogContent is imported from ShadCN */}
+        <DialogContent className="sm:max-w-[600px]"> 
           <DialogHeader>
             <DialogTitle>{editingVisit ? "Edit Patient Visit" : "Add New Patient Visit"}</DialogTitle>
             <DialogDescription>
@@ -261,5 +195,3 @@ export default function PatientsPage() {
     </div>
   );
 }
-
-    
