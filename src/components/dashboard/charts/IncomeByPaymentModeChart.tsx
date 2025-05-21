@@ -3,7 +3,7 @@
 
 import { Pie, PieChart, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ChartConfig, ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
+import { ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 
 // Placeholder data
 const chartData = [
@@ -45,3 +45,4 @@ export default function IncomeByPaymentModeChart() {
     </Card>
   );
 }
+
