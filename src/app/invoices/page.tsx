@@ -2,11 +2,12 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"; // Keep Card for "No Invoices"
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
-import { PlusCircle, FileText, Edit, Trash2, Eye, Landmark, ReceiptEuro } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PlusCircle, FileText, Edit, Trash2, ReceiptEuro } from "lucide-react";
 import type { SupplierInvoice, SupplierInvoicePayment, DropdownOptionDisplayItem } from "@/types";
 import { InvoiceStatus, SupplierPaymentMode } from "@/types";
 import AddEditInvoiceForm from "@/components/invoices/AddEditInvoiceForm";
@@ -99,7 +100,7 @@ export default function InvoicesPage() {
     const provider = invoiceProviders.find(p => p.id === inv.providerId);
     const updatedStatus = updateInvoiceStatus(inv); // Recalculate status
     return { ...inv, providerName: provider ? provider.name : 'Unknown Provider', status: updatedStatus };
-  }), [invoices, invoiceProviders]);
+  }).sort((a, b) => new Date(b.invoiceDate).getTime() - new Date(a.invoiceDate).getTime()), [invoices, invoiceProviders]);
 
 
   const handleAddInvoice = () => {
@@ -160,14 +161,12 @@ export default function InvoicesPage() {
             payments: [...inv.payments, newPayment],
             updatedAt: new Date().toISOString(),
           };
-          // Recalculate status after adding payment
           return { ...updatedInvoice, status: updateInvoiceStatus(updatedInvoice) };
         }
         return inv;
       })
     );
     
-    // Update currentInvoiceForPayments to reflect the new payment for the dialog
     setCurrentInvoiceForPayments(prev => {
         if (!prev) return null;
         const updatedInvoice = {
@@ -178,12 +177,11 @@ export default function InvoicesPage() {
     });
 
     toast({ title: "Payment Added", description: `Payment of $${paymentData.amountPaid.toFixed(2)} recorded for invoice ${currentInvoiceForPayments.invoiceNumber}.` });
-    setIsAddPaymentDialogOpen(false); // Close the add payment form dialog
+    setIsAddPaymentDialogOpen(false); 
   };
 
 
   if (!mounted) {
-    // Basic skeleton or loading state
     return (
       <div className="space-y-6 animate-pulse">
         <div className="flex items-center justify-between">
@@ -192,11 +190,25 @@ export default function InvoicesPage() {
         </div>
         <Card>
           <CardHeader><div className="h-6 bg-muted rounded w-1/4"></div></CardHeader>
-          <CardContent><div className="h-20 bg-muted rounded"></div></CardContent>
+          <CardContent><div className="h-40 bg-muted rounded"></div></CardContent>
         </Card>
       </div>
     );
   }
+
+  const getStatusBadgeVariant = (status: InvoiceStatus) => {
+    switch (status) {
+      case InvoiceStatus.Paid: return 'bg-green-500/20 text-green-700 border-green-500';
+      case InvoiceStatus.PartiallyPaid: return 'bg-yellow-500/20 text-yellow-700 border-yellow-500';
+      case InvoiceStatus.Overdue: return 'bg-red-500/20 text-red-700 border-red-500';
+      case InvoiceStatus.Pending:
+      case InvoiceStatus.Draft: 
+        return 'bg-blue-500/20 text-blue-700 border-blue-500';
+      case InvoiceStatus.Cancelled: return 'bg-gray-500/20 text-gray-700 border-gray-500';
+      default: return 'border-primary text-primary'; // Default outline style
+    }
+  };
+
 
   return (
     <div className="space-y-6">
@@ -208,56 +220,56 @@ export default function InvoicesPage() {
       </div>
       
       {displayInvoices.length > 0 ? (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {displayInvoices.map((invoice) => (
-            <Card key={invoice.id} className="shadow-lg flex flex-col">
-              <CardHeader>
-                <div className="flex justify-between items-start">
-                  <div>
-                    <CardTitle className="text-xl">Inv: {invoice.invoiceNumber}</CardTitle>
-                    <CardDescription>
-                      Provider: {invoice.providerName} <br />
-                      Due: {new Date(invoice.dueDate).toLocaleDateString()}
-                    </CardDescription>
-                  </div>
-                  <Badge variant={
-                    invoice.status === InvoiceStatus.Paid ? "default" : 
-                    invoice.status === InvoiceStatus.PartiallyPaid ? "secondary" : 
-                    invoice.status === InvoiceStatus.Overdue ? "destructive" : "outline"
-                  }
-                  className={`
-                    ${invoice.status === InvoiceStatus.Paid ? 'bg-green-500/20 text-green-700 border-green-500' : ''}
-                    ${invoice.status === InvoiceStatus.PartiallyPaid ? 'bg-yellow-500/20 text-yellow-700 border-yellow-500' : ''}
-                    ${invoice.status === InvoiceStatus.Overdue ? 'bg-red-500/20 text-red-700 border-red-500' : ''}
-                    ${invoice.status === InvoiceStatus.Pending || invoice.status === InvoiceStatus.Draft ? 'bg-blue-500/20 text-blue-700 border-blue-500' : ''}
-                    ${invoice.status === InvoiceStatus.Cancelled ? 'bg-gray-500/20 text-gray-700 border-gray-500' : ''}
-                  `}
-                  >{invoice.status}</Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="flex-grow">
-                <p className="text-2xl font-bold text-primary">${invoice.totalAmount.toFixed(2)}</p>
-                <p className="text-sm text-muted-foreground">
-                  Balance Due: ${calculateBalance(invoice).toFixed(2)}
-                </p>
-                <p className="text-xs mt-2 line-clamp-2">Items: {invoice.itemsDescription}</p>
-              </CardContent>
-              <CardFooter className="border-t pt-4 mt-auto">
-                <div className="flex w-full justify-end gap-2">
-                  <Button variant="outline" size="sm" onClick={() => handleOpenManagePayments(invoice)} className="flex-1">
-                    <ReceiptEuro className="mr-1 h-3 w-3" /> Payments
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => handleEditInvoice(invoices.find(i => i.id === invoice.id)!)} className="flex-1">
-                    <Edit className="mr-1 h-3 w-3" /> Edit
-                  </Button>
-                  <Button variant="ghost" size="icon" onClick={() => handleDeleteInvoice(invoice.id)} className="text-destructive hover:text-destructive">
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
+        <Card className="shadow-lg">
+          <CardHeader>
+            <CardTitle>Invoice List</CardTitle>
+            <CardDescription>Overview of all supplier invoices.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Invoice #</TableHead>
+                  <TableHead>Provider</TableHead>
+                  <TableHead>Invoice Date</TableHead>
+                  <TableHead>Due Date</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead className="text-right">Balance</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {displayInvoices.map((invoice) => (
+                  <TableRow key={invoice.id} className="hover:bg-muted/50">
+                    <TableCell className="font-medium">{invoice.invoiceNumber}</TableCell>
+                    <TableCell>{invoice.providerName}</TableCell>
+                    <TableCell>{new Date(invoice.invoiceDate).toLocaleDateString()}</TableCell>
+                    <TableCell>{new Date(invoice.dueDate).toLocaleDateString()}</TableCell>
+                    <TableCell className="text-right">${invoice.totalAmount.toFixed(2)}</TableCell>
+                    <TableCell className="text-right font-semibold">${calculateBalance(invoice).toFixed(2)}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={getStatusBadgeVariant(invoice.status)}>
+                        {invoice.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="icon" onClick={() => handleOpenManagePayments(invoice)} title="Manage Payments">
+                        <ReceiptEuro className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" onClick={() => handleEditInvoice(invoices.find(i => i.id === invoice.id)!)} title="Edit Invoice">
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" onClick={() => handleDeleteInvoice(invoice.id)} className="text-destructive hover:text-destructive" title="Delete Invoice">
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       ) : (
         <Card className="text-center p-8 shadow-md">
            <FileText className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
@@ -306,7 +318,7 @@ export default function InvoicesPage() {
             <DialogTitle>Manage Payments for Invoice: {currentInvoiceForPayments?.invoiceNumber}</DialogTitle>
             <DialogDescription>
               Total: ${currentInvoiceForPayments?.totalAmount.toFixed(2)} | 
-              Paid: $${(currentInvoiceForPayments?.totalAmount || 0) - calculateBalance(currentInvoiceForPayments!)}.toFixed(2) | 
+              Paid: $${currentInvoiceForPayments ? (currentInvoiceForPayments.totalAmount - calculateBalance(currentInvoiceForPayments)).toFixed(2) : '0.00'} | 
               Balance: ${currentInvoiceForPayments ? calculateBalance(currentInvoiceForPayments).toFixed(2) : '0.00'}
             </DialogDescription>
           </DialogHeader>
@@ -358,3 +370,6 @@ export default function InvoicesPage() {
     </div>
   );
 }
+
+
+    
