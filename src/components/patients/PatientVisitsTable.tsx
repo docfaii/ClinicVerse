@@ -1,39 +1,65 @@
 
 'use client';
 
-import type { PatientVisit, UserRole as AppUserRole } from '@/types'; // Renamed UserRole to AppUserRole to avoid conflict
+import type { PatientVisit, UserRole as AppUserRole } from '@/types';
 import { VisitStatus } from '@/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from '@/components/ui/badge';
-import { Edit, Trash2, DollarSign, Beaker } from "lucide-react";
+import { Edit, Trash2, DollarSign, Beaker, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import Image from 'next/image';
 import { calculateTotalPaid, getPaymentStatus, getLabWorkSummary } from '@/app/patients/page';
+
+type SortConfig = {
+  key: keyof PatientVisit | 'paymentStatus' | 'labWorkSummary';
+  direction: 'ascending' | 'descending';
+} | null;
 
 interface PatientVisitsTableProps {
   visits: PatientVisit[];
   onEdit: (visit: PatientVisit) => void;
   onDelete: (visitId: string) => void;
-  currentUserRole?: AppUserRole; // Added currentUserRole
+  currentUserRole?: AppUserRole;
+  sortConfig: SortConfig;
+  onSort: (key: keyof PatientVisit | 'paymentStatus' | 'labWorkSummary') => void;
 }
 
-export default function PatientVisitsTable({ visits, onEdit, onDelete, currentUserRole }: PatientVisitsTableProps) {
+export default function PatientVisitsTable({ visits, onEdit, onDelete, currentUserRole, sortConfig, onSort }: PatientVisitsTableProps) {
   
   const canEditVisit = currentUserRole && [AppUserRole.Admin, AppUserRole.Dentist, AppUserRole.Receptionist].includes(currentUserRole);
   const canDeleteVisit = currentUserRole && [AppUserRole.Admin, AppUserRole.Dentist].includes(currentUserRole);
+
+  const renderSortIcon = (columnKey: keyof PatientVisit | 'paymentStatus' | 'labWorkSummary') => {
+    if (!sortConfig || sortConfig.key !== columnKey) {
+      return <ArrowUpDown className="ml-2 h-3 w-3 opacity-50" />;
+    }
+    if (sortConfig.direction === 'ascending') {
+      return <ArrowUp className="ml-2 h-3 w-3" />;
+    }
+    return <ArrowDown className="ml-2 h-3 w-3" />;
+  };
+
+  const createSortableHeader = (columnKey: keyof PatientVisit | 'paymentStatus' | 'labWorkSummary', label: string, className?: string) => (
+    <TableHead className={className}>
+      <Button variant="ghost" onClick={() => onSort(columnKey)} className="px-1 py-0 h-auto hover:bg-transparent">
+        {label}
+        {renderSortIcon(columnKey)}
+      </Button>
+    </TableHead>
+  );
 
   return (
     <Table className="bg-card shadow-lg rounded-lg">
       <TableHeader>
         <TableRow>
           <TableHead className="w-[80px]">Image</TableHead>
-          <TableHead>Patient</TableHead>
-          <TableHead>Date</TableHead>
+          {createSortableHeader('patientName', 'Patient')}
+          {createSortableHeader('date', 'Date')}
           <TableHead>Reason</TableHead>
           <TableHead>Treatments</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead>Payment</TableHead>
-          <TableHead>Lab Work</TableHead>
+          {createSortableHeader('status', 'Status')}
+          {createSortableHeader('paymentStatus', 'Payment')}
+          {createSortableHeader('labWorkSummary', 'Lab Work')}
           <TableHead className="text-right">Actions</TableHead>
         </TableRow>
       </TableHeader>
@@ -60,15 +86,15 @@ export default function PatientVisitsTable({ visits, onEdit, onDelete, currentUs
                 {visit.patientId && <div className="text-xs text-muted-foreground">ID: {visit.patientId}</div>}
               </TableCell>
               <TableCell>{new Date(visit.date).toLocaleDateString()}</TableCell>
-              <TableCell className="max-w-[200px] truncate">{visit.reason}</TableCell>
-              <TableCell className="max-w-[200px] truncate">{visit.treatmentsPerformed.join(', ')}</TableCell>
+              <TableCell className="max-w-[180px] truncate">{visit.reason}</TableCell>
+              <TableCell className="max-w-[180px] truncate">{visit.treatmentsPerformed.join(', ')}</TableCell>
               <TableCell>
                 <Badge
                   variant={
                     visit.status === VisitStatus.Completed ? 'default' :
                     visit.status === VisitStatus.PendingLabWork ? 'secondary' :
                     visit.status === VisitStatus.Scheduled ? 'outline' :
-                    'destructive'
+                    'destructive' // Default for Cancelled, AwaitingPayment might need its own style
                   }
                   className={`
                     ${visit.status === VisitStatus.Completed ? 'bg-green-500/20 text-green-700 border-green-500' : ''}
@@ -100,7 +126,7 @@ export default function PatientVisitsTable({ visits, onEdit, onDelete, currentUs
                   </span>
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  (${totalPaid.toFixed(2)}/${visit.totalBillAmount.toFixed(2)})
+                  (${totalPaid.toFixed(2)}/{visit.totalBillAmount.toFixed(2)})
                 </div>
               </TableCell>
               <TableCell>
