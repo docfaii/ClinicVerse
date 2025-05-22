@@ -2,12 +2,13 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"; // Keep Card for "No Invoices"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, FileText, Edit, Trash2, ReceiptEuro } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { PlusCircle, FileText as InvoiceIcon, Edit, Trash2, ReceiptEuro, Search, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import type { SupplierInvoice, SupplierInvoicePayment, DropdownOptionDisplayItem } from "@/types";
 import { InvoiceStatus, SupplierPaymentMode } from "@/types";
 import AddEditInvoiceForm from "@/components/invoices/AddEditInvoiceForm";
@@ -35,6 +36,12 @@ const updateInvoiceStatus = (invoice: SupplierInvoice): InvoiceStatus => {
   return invoice.status; // Keep original status if none of the above apply (e.g. Draft, Pending, Cancelled)
 };
 
+type SortableInvoiceKeys = keyof SupplierInvoice | 'providerName' | 'balance';
+type SortConfig = {
+  key: SortableInvoiceKeys;
+  direction: 'ascending' | 'descending';
+} | null;
+
 
 export default function InvoicesPage() {
   const [isAddEditInvoiceDialogOpen, setIsAddEditInvoiceDialogOpen] = useState(false);
@@ -46,6 +53,9 @@ export default function InvoicesPage() {
   const [isManagePaymentsDialogOpen, setIsManagePaymentsDialogOpen] = useState(false);
   const [currentInvoiceForPayments, setCurrentInvoiceForPayments] = useState<SupplierInvoice | null>(null);
   const [isAddPaymentDialogOpen, setIsAddPaymentDialogOpen] = useState(false);
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [sortConfig, setSortConfig] = useState<SortConfig>({ key: 'invoiceDate', direction: 'descending' });
 
 
   useEffect(() => {
@@ -95,12 +105,41 @@ export default function InvoicesPage() {
     },
   ]);
 
-  // Populate providerName for display
-  const displayInvoices = useMemo(() => invoices.map(inv => {
-    const provider = invoiceProviders.find(p => p.id === inv.providerId);
-    const updatedStatus = updateInvoiceStatus(inv); // Recalculate status
-    return { ...inv, providerName: provider ? provider.name : 'Unknown Provider', status: updatedStatus };
-  }).sort((a, b) => new Date(b.invoiceDate).getTime() - new Date(a.invoiceDate).getTime()), [invoices, invoiceProviders]);
+  const displayInvoices = useMemo(() => {
+    let processedInvoices = invoices.map(inv => {
+      const provider = invoiceProviders.find(p => p.id === inv.providerId);
+      const updatedStatus = updateInvoiceStatus(inv);
+      return { ...inv, providerName: provider ? provider.name : 'Unknown Provider', status: updatedStatus, balance: calculateBalance(inv) };
+    });
+
+    if (searchTerm) {
+      processedInvoices = processedInvoices.filter(inv =>
+        inv.invoiceNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (inv.providerName && inv.providerName.toLowerCase().includes(searchTerm.toLowerCase()))
+      );
+    }
+
+    if (sortConfig !== null) {
+      processedInvoices.sort((a, b) => {
+        let aValue: any = a[sortConfig.key as keyof typeof a];
+        let bValue: any = b[sortConfig.key as keyof typeof b];
+
+        if (sortConfig.key === 'invoiceDate' || sortConfig.key === 'dueDate') {
+          aValue = new Date(aValue).getTime();
+          bValue = new Date(bValue).getTime();
+        }
+
+        if (aValue < bValue) {
+          return sortConfig.direction === 'ascending' ? -1 : 1;
+        }
+        if (aValue > bValue) {
+          return sortConfig.direction === 'ascending' ? 1 : -1;
+        }
+        return 0;
+      });
+    }
+    return processedInvoices;
+  }, [invoices, invoiceProviders, searchTerm, sortConfig]);
 
 
   const handleAddInvoice = () => {
@@ -180,6 +219,33 @@ export default function InvoicesPage() {
     setIsAddPaymentDialogOpen(false); 
   };
 
+  const handleSort = (key: SortableInvoiceKeys) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const renderSortIcon = (columnKey: SortableInvoiceKeys) => {
+    if (!sortConfig || sortConfig.key !== columnKey) {
+      return <ArrowUpDown className="ml-1 h-3 w-3 opacity-50" />;
+    }
+    if (sortConfig.direction === 'ascending') {
+      return <ArrowUp className="ml-1 h-3 w-3" />;
+    }
+    return <ArrowDown className="ml-1 h-3 w-3" />;
+  };
+
+  const createSortableHeader = (key: SortableInvoiceKeys, label: string, className?: string) => (
+    <TableHead className={className}>
+      <Button variant="ghost" onClick={() => handleSort(key)} className="px-1 py-0 h-auto hover:bg-transparent font-semibold">
+        {label}
+        {renderSortIcon(key)}
+      </Button>
+    </TableHead>
+  );
+
 
   if (!mounted) {
     return (
@@ -188,6 +254,7 @@ export default function InvoicesPage() {
           <div className="h-8 bg-muted rounded w-1/3"></div>
           <div className="h-10 bg-primary rounded w-36"></div>
         </div>
+        <div className="h-10 bg-muted rounded w-full md:w-1/3"></div>
         <Card>
           <CardHeader><div className="h-6 bg-muted rounded w-1/4"></div></CardHeader>
           <CardContent><div className="h-40 bg-muted rounded"></div></CardContent>
@@ -205,18 +272,29 @@ export default function InvoicesPage() {
       case InvoiceStatus.Draft: 
         return 'bg-blue-500/20 text-blue-700 border-blue-500';
       case InvoiceStatus.Cancelled: return 'bg-gray-500/20 text-gray-700 border-gray-500';
-      default: return 'border-primary text-primary'; // Default outline style
+      default: return 'border-primary text-primary';
     }
   };
 
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col md:flex-row items-center justify-between gap-4">
         <h1 className="text-3xl font-bold tracking-tight">Supplier Invoices</h1>
-        <Button onClick={handleAddInvoice}>
+        <Button onClick={handleAddInvoice} className="w-full md:w-auto">
           <PlusCircle className="mr-2 h-4 w-4" /> Add New Invoice
         </Button>
+      </div>
+      
+      <div className="flex items-center gap-2 mb-4">
+        <Search className="h-5 w-5 text-muted-foreground" />
+        <Input
+          type="text"
+          placeholder="Search by invoice # or provider..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="max-w-sm"
+        />
       </div>
       
       {displayInvoices.length > 0 ? (
@@ -229,13 +307,13 @@ export default function InvoicesPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Invoice #</TableHead>
-                  <TableHead>Provider</TableHead>
-                  <TableHead>Invoice Date</TableHead>
-                  <TableHead>Due Date</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                  <TableHead className="text-right">Balance</TableHead>
-                  <TableHead>Status</TableHead>
+                  {createSortableHeader('invoiceNumber', 'Invoice #')}
+                  {createSortableHeader('providerName', 'Provider')}
+                  {createSortableHeader('invoiceDate', 'Invoice Date')}
+                  {createSortableHeader('dueDate', 'Due Date')}
+                  {createSortableHeader('totalAmount', 'Total', 'text-right')}
+                  {createSortableHeader('balance', 'Balance', 'text-right')}
+                  {createSortableHeader('status', 'Status')}
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -247,14 +325,14 @@ export default function InvoicesPage() {
                     <TableCell>{new Date(invoice.invoiceDate).toLocaleDateString()}</TableCell>
                     <TableCell>{new Date(invoice.dueDate).toLocaleDateString()}</TableCell>
                     <TableCell className="text-right">${invoice.totalAmount.toFixed(2)}</TableCell>
-                    <TableCell className="text-right font-semibold">${calculateBalance(invoice).toFixed(2)}</TableCell>
+                    <TableCell className="text-right font-semibold">${(invoice.balance ?? calculateBalance(invoice)).toFixed(2)}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={getStatusBadgeVariant(invoice.status)}>
                         {invoice.status}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" onClick={() => handleOpenManagePayments(invoice)} title="Manage Payments">
+                      <Button variant="ghost" size="icon" onClick={() => handleOpenManagePayments(invoices.find(i => i.id === invoice.id)!)} title="Manage Payments">
                         <ReceiptEuro className="h-4 w-4" />
                       </Button>
                       <Button variant="ghost" size="icon" onClick={() => handleEditInvoice(invoices.find(i => i.id === invoice.id)!)} title="Edit Invoice">
@@ -272,12 +350,16 @@ export default function InvoicesPage() {
         </Card>
       ) : (
         <Card className="text-center p-8 shadow-md">
-           <FileText className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+           <InvoiceIcon className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
           <CardTitle className="text-xl mb-2">No Supplier Invoices Yet</CardTitle>
-          <p className="text-muted-foreground mb-4">Start by adding a new supplier invoice.</p>
-          <Button onClick={handleAddInvoice}>
-            <PlusCircle className="mr-2 h-4 w-4" /> Add First Invoice
-          </Button>
+          <p className="text-muted-foreground mb-4">
+             {searchTerm ? "No invoices match your search." : "Start by adding a new supplier invoice."}
+          </p>
+          {!searchTerm && (
+            <Button onClick={handleAddInvoice}>
+                <PlusCircle className="mr-2 h-4 w-4" /> Add First Invoice
+            </Button>
+          )}
         </Card>
       )}
 
@@ -370,6 +452,3 @@ export default function InvoicesPage() {
     </div>
   );
 }
-
-
-    
