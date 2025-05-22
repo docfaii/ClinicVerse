@@ -149,5 +149,52 @@ export interface SupplierInvoice {
   status: InvoiceStatus;
   payments: SupplierInvoicePayment[];
   createdAt: string; // ISO date string
+  updatedAt: string; // ISO date string;
+}
+
+// Inventory Management (including Orders)
+export interface InventoryItem {
+  id: string;
+  name: string;
+  quantity: number;
+  maxStock: number;
+  unit: string;
+  lowStockThreshold: number;
+  imageUrl: string;
+  imageHint: string;
+  // Potentially add: supplierId, costPrice if items are always from one supplier or have a standard cost
+}
+
+export enum InventoryOrderStatus {
+  Draft = 'Draft',
+  Ordered = 'Ordered',
+  PartiallyReceived = 'Partially Received',
+  Received = 'Received',
+  Cancelled = 'Cancelled',
+}
+
+export interface InventoryOrderItem {
+  id: string; // Unique ID for this line item in the order
+  inventoryItemId: string; // FK to InventoryItem.id
+  itemName: string; // Denormalized for display in order details
+  quantityOrdered: number;
+  costPerItem: number;
+  quantityReceived: number; // Tracks how many have been received for this line item
+}
+
+export interface InventoryOrder {
+  id: string;
+  orderNumber: string; // e.g., PO-2024-001
+  supplierId: string; // FK to DropdownOptionDisplayItem.id from 'invoiceProviders' category (re-using for suppliers)
+  supplierName?: string; // Denormalized for display
+  orderDate: string; // ISO date string
+  expectedDeliveryDate?: string; // ISO date string
+  receivedDate?: string; // ISO date string (for fully received orders)
+  status: InventoryOrderStatus;
+  items: InventoryOrderItem[];
+  totalCost: number; // Calculated: sum of (quantityOrdered * costPerItem) for all items
+  notes?: string;
+  linkedInvoiceId?: string; // Optional FK to SupplierInvoice.id
+  createdAt: string; // ISO date string
   updatedAt: string; // ISO date string
 }
