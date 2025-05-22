@@ -6,7 +6,8 @@ import { Card, CardTitle, CardHeader, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { PlusCircle, Users, ArrowUpDown, Search } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PlusCircle, Users, ArrowUpDown, Search, ListFilter, AlertTriangle, CalendarCheck2, FlaskConical } from "lucide-react";
 import type { PatientVisit, UserRole, PaymentDetail, LabWorkItem } from "@/types";
 import { VisitStatus, PaymentMode, LabWorkStatus } from "@/types";
 import AddEditVisitForm from "@/components/patients/AddEditVisitForm";
@@ -44,6 +45,9 @@ type SortConfig = {
   direction: 'ascending' | 'descending';
 } | null;
 
+type ActiveView = 'all' | 'pendingCases' | 'followUp' | 'pendingLabWork';
+
+const ITEMS_PER_PAGE = 5;
 
 export default function PatientsPage() {
   const [isAddEditVisitDialogOpen, setIsAddEditVisitDialogOpen] = useState(false);
@@ -53,7 +57,9 @@ export default function PatientsPage() {
   const { user } = useAuth();
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [sortConfig, setSortConfig] = useState<SortConfig>(null);
+  const [sortConfig, setSortConfig] = useState<SortConfig>({ key: 'date', direction: 'descending' });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [activeView, setActiveView] = useState<ActiveView>('all');
 
   useEffect(() => setMounted(true), []);
 
@@ -122,6 +128,39 @@ export default function PatientsPage() {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     },
+     {
+      id: "5",
+      patientName: "Charlie Green",
+      patientId: "P005",
+      date: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(), 
+      reason: "Regular Checkup",
+      treatmentsPerformed: ["Scaling and Polishing"],
+      clinicianNotes: "No major issues, advised on better brushing technique.",
+      paymentDetails: [{ id: "pd5", amountPaid: 120, paymentMode: PaymentMode.Card, paymentDate: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString() }],
+      totalBillAmount: 120,
+      labWorkItems: [],
+      status: VisitStatus.Completed,
+      followUpRequired: false,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      id: "6",
+      patientName: "Diana White",
+      patientId: "P006",
+      date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(), 
+      reason: "Emergency - Chipped Tooth",
+      treatmentsPerformed: ["Temporary Filling"],
+      clinicianNotes: "Patient fell, chipped UL1. Temporary filling placed. Needs permanent restoration.",
+      paymentDetails: [{ id: "pd6", amountPaid: 75, paymentMode: PaymentMode.Cash, paymentDate: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString() }],
+      totalBillAmount: 75,
+      labWorkItems: [],
+      status: VisitStatus.FollowUpNeeded,
+      followUpRequired: true,
+      nextAppointmentDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
   ]);
 
   const handleAddVisit = () => {
@@ -168,17 +207,49 @@ export default function PatientsPage() {
     setSortConfig({ key, direction });
   };
 
-  const displayedVisits = useMemo(() => {
-    let sortableVisits = [...visits];
+  const handleViewChange = (view: ActiveView) => {
+    setActiveView(view);
+    setCurrentPage(1); // Reset to first page on view change
+  };
 
+  const filteredAndSortedVisits = useMemo(() => {
+    let processedVisits = [...visits];
+
+    // Filter by active view
+    switch (activeView) {
+      case 'pendingCases':
+        processedVisits = processedVisits.filter(
+          visit => visit.status !== VisitStatus.Completed && visit.status !== VisitStatus.Cancelled
+        );
+        break;
+      case 'followUp':
+        processedVisits = processedVisits.filter(visit => visit.followUpRequired);
+        break;
+      case 'pendingLabWork':
+        processedVisits = processedVisits.filter(visit => 
+          visit.labWorkItems && 
+          visit.labWorkItems.length > 0 &&
+          visit.labWorkItems.some(item => item.status === LabWorkStatus.SentToLab || item.status === LabWorkStatus.Pending)
+        );
+        break;
+      case 'all':
+      default:
+        // No additional filtering for 'all'
+        break;
+    }
+
+    // Filter by search term
     if (searchTerm) {
-      sortableVisits = sortableVisits.filter(visit =>
-        visit.patientName.toLowerCase().includes(searchTerm.toLowerCase())
+      processedVisits = processedVisits.filter(visit =>
+        visit.patientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (visit.patientId && visit.patientId.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        visit.reason.toLowerCase().includes(searchTerm.toLowerCase())
       );
     }
 
+    // Sort
     if (sortConfig !== null) {
-      sortableVisits.sort((a, b) => {
+      processedVisits.sort((a, b) => {
         let aValue: any;
         let bValue: any;
 
@@ -202,8 +273,15 @@ export default function PatientsPage() {
         return 0;
       });
     }
-    return sortableVisits;
-  }, [visits, searchTerm, sortConfig]);
+    return processedVisits;
+  }, [visits, searchTerm, sortConfig, activeView]);
+
+  const totalPages = Math.ceil(filteredAndSortedVisits.length / ITEMS_PER_PAGE);
+  const paginatedVisits = useMemo(() => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const endIndex = startIndex + ITEMS_PER_PAGE;
+    return filteredAndSortedVisits.slice(startIndex, endIndex);
+  }, [filteredAndSortedVisits, currentPage]);
 
 
   const canAddVisit = user && [UserRole.Admin, UserRole.Dentist, UserRole.Receptionist].includes(user.role);
@@ -215,7 +293,7 @@ export default function PatientsPage() {
           <div className="h-8 bg-muted rounded w-1/3"></div>
           {canAddVisit && <div className="h-10 bg-primary rounded w-36"></div>}
         </div>
-        <div className="h-10 bg-muted rounded w-full md:w-1/3"></div>
+        <div className="h-10 bg-muted rounded w-full md:w-1/3"></div> {/* Placeholder for Tabs and Search */}
         <Card>
           <CardHeader><div className="h-6 bg-muted rounded w-1/4"></div></CardHeader>
           <CardContent><div className="h-60 bg-muted rounded"></div></CardContent>
@@ -235,35 +313,91 @@ export default function PatientsPage() {
         )}
       </div>
 
-      <div className="flex items-center gap-2">
-        <Search className="h-5 w-5 text-muted-foreground" />
-        <Input
-          type="text"
-          placeholder="Filter by patient name..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="max-w-sm"
-        />
-      </div>
+      <Tabs value={activeView} onValueChange={(value) => handleViewChange(value as ActiveView)}>
+        <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 mb-4">
+          <TabsTrigger value="all" className="gap-1">
+            <ListFilter className="h-4 w-4" /> All Visits
+          </TabsTrigger>
+          <TabsTrigger value="pendingCases" className="gap-1">
+            <AlertTriangle className="h-4 w-4" /> Pending Cases
+          </TabsTrigger>
+          <TabsTrigger value="followUp" className="gap-1">
+            <CalendarCheck2 className="h-4 w-4" /> Follow-up
+          </TabsTrigger>
+          <TabsTrigger value="pendingLabWork" className="gap-1">
+            <FlaskConical className="h-4 w-4" /> Pending Lab
+          </TabsTrigger>
+        </TabsList>
+
+        <div className="flex items-center gap-2 mb-4">
+          <Search className="h-5 w-5 text-muted-foreground" />
+          <Input
+            type="text"
+            placeholder="Search by patient name, ID, or reason..."
+            value={searchTerm}
+            onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+            className="max-w-sm"
+          />
+        </div>
       
-      {displayedVisits.length > 0 ? (
-        <PatientVisitsTable 
-          visits={displayedVisits} 
-          onEdit={handleEditVisit} 
-          onDelete={handleDeleteVisit}
-          currentUserRole={user?.role}
-          sortConfig={sortConfig}
-          onSort={handleSort}
-        />
+        <TabsContent value="all">
+          {/* Content is rendered below for active tab */}
+        </TabsContent>
+        <TabsContent value="pendingCases">
+          {/* Content is rendered below for active tab */}
+        </TabsContent>
+        <TabsContent value="followUp">
+          {/* Content is rendered below for active tab */}
+        </TabsContent>
+        <TabsContent value="pendingLabWork">
+          {/* Content is rendered below for active tab */}
+        </TabsContent>
+      </Tabs>
+      
+      {paginatedVisits.length > 0 ? (
+        <>
+          <PatientVisitsTable 
+            visits={paginatedVisits} 
+            onEdit={handleEditVisit} 
+            onDelete={handleDeleteVisit}
+            currentUserRole={user?.role}
+            sortConfig={sortConfig}
+            onSort={handleSort}
+          />
+          <div className="flex items-center justify-between mt-4">
+            <p className="text-sm text-muted-foreground">
+              Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, filteredAndSortedVisits.length)} of {filteredAndSortedVisits.length} visits.
+            </p>
+            <div className="flex gap-2">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                disabled={currentPage === 1}
+              >
+                Previous
+              </Button>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                disabled={currentPage === totalPages}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground text-center mt-2">Page {currentPage} of {totalPages}</p>
+        </>
       ) : (
         <Card className="text-center p-8 shadow-md">
            <Users className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
           <CardTitle className="text-xl mb-2">No Patient Visits Found</CardTitle>
           <p className="text-muted-foreground mb-4">
-            {searchTerm ? "Try adjusting your search term or " : "Start by "} 
+            {searchTerm || activeView !== 'all' ? "Try adjusting your search or filter criteria, or " : "Start by "} 
             {canAddVisit ? "adding a new patient visit record." : "check back later."}
           </p>
-          {canAddVisit && !searchTerm && (
+          {canAddVisit && !searchTerm && activeView === 'all' && (
             <Button onClick={handleAddVisit}>
               <PlusCircle className="mr-2 h-4 w-4" /> Add First Visit
             </Button>
@@ -298,3 +432,4 @@ export default function PatientsPage() {
     </div>
   );
 }
+
