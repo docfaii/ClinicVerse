@@ -1,35 +1,136 @@
 
-'use client'; // Added 'use client'
+'use client';
 
+import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, CreditCard, TrendingUp, TrendingDown } from "lucide-react";
-import Image from "next/image";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PlusCircle, CreditCard, TrendingUp, TrendingDown, Edit, Trash2, Search, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import ExpensesByCategoryChart from "@/components/expenses/ExpensesByCategoryChart";
-import { useAuth } from "@/context/AuthContext"; // Added useAuth
-import { UserRole } from "@/types"; // Added UserRole
-import { useState, useEffect } from "react"; // Added useState, useEffect
+import { useAuth } from "@/context/AuthContext";
+import { UserRole } from "@/types";
+import Image from "next/image"; // Keep for potential future use if table rows have images
+
+const ITEMS_PER_PAGE = 5;
+
+interface Expense {
+  id: string;
+  item: string;
+  amount: number;
+  date: string; // ISO string format
+  category: string;
+}
+
+type SortableExpenseKeys = keyof Expense;
+type SortConfig = {
+  key: SortableExpenseKeys;
+  direction: 'ascending' | 'descending';
+} | null;
 
 export default function ExpensesPage() {
-  const { user } = useAuth(); // Get current user
+  const { user } = useAuth();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  // Placeholder data
-  const expenses = [
+  const [expenses, setExpenses] = useState<Expense[]>([
     { id: "1", item: "Dental Supplies", amount: 250.00, date: "2024-07-10", category: "Supplies" },
     { id: "2", item: "Electricity Bill", amount: 85.50, date: "2024-07-05", category: "Utilities" },
     { id: "3", item: "New Equipment", amount: 1200.00, date: "2024-07-01", category: "Equipment" },
     { id: "4", item: "Marketing Campaign", amount: 300.00, date: "2024-07-15", category: "Marketing" },
     { id: "5", item: "Office Rent", amount: 500.00, date: "2024-07-01", category: "Rent" },
     { id: "6", item: "Software Subscription", amount: 50.00, date: "2024-07-01", category: "Software" },
-  ];
+    { id: "7", item: "Cleaning Services", amount: 120.00, date: "2024-07-20", category: "Services" },
+    { id: "8", item: "Staff Training", amount: 450.00, date: "2024-07-25", category: "Education" },
+  ]);
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [sortConfig, setSortConfig] = useState<SortConfig>({ key: 'date', direction: 'descending' });
+  const [currentPage, setCurrentPage] = useState(1);
 
   const totalExpensesThisMonth = expenses.reduce((sum, exp) => sum + exp.amount, 0);
   const budget = 5000; // Placeholder budget
   const budgetRemaining = budget - totalExpensesThisMonth;
 
   const canManageExpenses = user && [UserRole.Admin, UserRole.Manager].includes(user.role);
+
+  const filteredAndSortedExpenses = useMemo(() => {
+    let processedExpenses = [...expenses];
+
+    if (searchTerm) {
+      processedExpenses = processedExpenses.filter(exp =>
+        exp.item.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        exp.category.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+    }
+
+    if (sortConfig !== null) {
+      processedExpenses.sort((a, b) => {
+        let aValue: any = a[sortConfig.key as keyof typeof a];
+        let bValue: any = b[sortConfig.key as keyof typeof b];
+
+        if (sortConfig.key === 'date') {
+          aValue = new Date(aValue).getTime();
+          bValue = new Date(bValue).getTime();
+        }
+        
+        if (aValue < bValue) {
+          return sortConfig.direction === 'ascending' ? -1 : 1;
+        }
+        if (aValue > bValue) {
+          return sortConfig.direction === 'ascending' ? 1 : -1;
+        }
+        return 0;
+      });
+    }
+    return processedExpenses;
+  }, [expenses, searchTerm, sortConfig]);
+  
+  const totalPages = Math.ceil(filteredAndSortedExpenses.length / ITEMS_PER_PAGE);
+  const paginatedExpenses = useMemo(() => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const endIndex = startIndex + ITEMS_PER_PAGE;
+    return filteredAndSortedExpenses.slice(startIndex, endIndex);
+  }, [filteredAndSortedExpenses, currentPage]);
+
+  const handleSort = (key: SortableExpenseKeys) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
+    setCurrentPage(1);
+  };
+
+  const renderSortIcon = (columnKey: SortableExpenseKeys) => {
+    if (!sortConfig || sortConfig.key !== columnKey) {
+      return <ArrowUpDown className="ml-1 h-3 w-3 opacity-50" />;
+    }
+    if (sortConfig.direction === 'ascending') {
+      return <ArrowUp className="ml-1 h-3 w-3" />;
+    }
+    return <ArrowDown className="ml-1 h-3 w-3" />;
+  };
+
+  const createSortableHeader = (key: SortableExpenseKeys, label: string, className?: string) => (
+    <TableHead className={className}>
+      <Button variant="ghost" onClick={() => handleSort(key)} className="px-1 py-0 h-auto hover:bg-transparent font-semibold">
+        {label}
+        {renderSortIcon(key)}
+      </Button>
+    </TableHead>
+  );
+
+  // Placeholder for Add/Edit Expense Dialog Logic
+  const handleAddExpense = () => alert("Add New Expense dialog to be implemented.");
+  const handleEditExpense = (expense: Expense) => alert(`Edit Expense dialog for ${expense.item} to be implemented.`);
+  const handleDeleteExpense = (expenseId: string) => {
+    if(confirm("Are you sure you want to delete this expense?")) {
+      setExpenses(prev => prev.filter(exp => exp.id !== expenseId));
+      // Add toast notification here
+    }
+  };
+
 
   if (!mounted) {
      return (
@@ -42,6 +143,7 @@ export default function ExpensesPage() {
             <Card className="shadow-md"><CardHeader><div className="h-4 bg-muted rounded w-1/2"></div></CardHeader><CardContent><div className="h-8 bg-muted rounded w-1/3"></div></CardContent></Card>
             <Card className="shadow-md"><CardHeader><div className="h-4 bg-muted rounded w-1/2"></div></CardHeader><CardContent><div className="h-8 bg-muted rounded w-1/3"></div></CardContent></Card>
         </div>
+        <div className="h-10 bg-muted rounded w-full md:w-1/3 mb-4"></div>
         <Card><CardHeader><div className="h-6 bg-muted rounded w-1/4"></div></CardHeader><CardContent><div className="h-60 bg-muted rounded"></div></CardContent></Card>
         <Card><CardHeader><div className="h-6 bg-muted rounded w-1/4"></div></CardHeader><CardContent><div className="h-40 bg-muted rounded"></div></CardContent></Card>
       </div>
@@ -50,10 +152,10 @@ export default function ExpensesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col md:flex-row items-center justify-between gap-4">
         <h1 className="text-3xl font-bold tracking-tight">Expenses Management</h1>
         {canManageExpenses && (
-          <Button>
+          <Button onClick={handleAddExpense} className="w-full md:w-auto">
             <PlusCircle className="mr-2 h-4 w-4" /> Add New Expense
           </Button>
         )}
@@ -67,7 +169,6 @@ export default function ExpensesPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">${totalExpensesThisMonth.toFixed(2)}</div>
-            {/* <p className="text-xs text-muted-foreground">+5.2% from last month</p> */}
           </CardContent>
         </Card>
         <Card className="shadow-md">
@@ -82,49 +183,101 @@ export default function ExpensesPage() {
         </Card>
       </div>
       
-      <ExpensesByCategoryChart expenses={expenses} />
+      <ExpensesByCategoryChart expenses={expenses} /> {/* Pass all expenses for overall chart view */}
 
-      <Card className="shadow-lg">
-        <CardHeader>
-          <CardTitle>Expense List</CardTitle>
-          <CardDescription>Overview of recent expenses.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {expenses.length > 0 ? (
-            <ul className="space-y-4">
-              {expenses.map((expense) => (
-                <li key={expense.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between rounded-lg border p-4 shadow-sm hover:bg-muted/50">
-                  <div className="flex items-center gap-4 mb-2 sm:mb-0">
-                     <Image 
-                        src="https://placehold.co/80x80" 
-                        alt={expense.item} 
-                        width={60} 
-                        height={60} 
-                        className="rounded-md object-cover"
-                        data-ai-hint="financial item"
-                      />
-                    <div>
-                      <h3 className="font-semibold">{expense.item}</h3>
-                      <p className="text-sm text-muted-foreground">{expense.category} - {expense.date}</p>
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-end">
-                    <p className="text-lg font-semibold text-destructive">${expense.amount.toFixed(2)}</p>
+      <div className="flex items-center gap-2 mb-4">
+        <Search className="h-5 w-5 text-muted-foreground" />
+        <Input
+          type="text"
+          placeholder="Search by item or category..."
+          value={searchTerm}
+          onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1);}}
+          className="max-w-sm"
+        />
+      </div>
+
+      {paginatedExpenses.length > 0 ? (
+        <Card className="shadow-lg">
+          <CardHeader>
+            <CardTitle>Expense List</CardTitle>
+            <CardDescription>Overview of recent expenses.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  {createSortableHeader('item', 'Item')}
+                  {createSortableHeader('category', 'Category')}
+                  {createSortableHeader('date', 'Date')}
+                  {createSortableHeader('amount', 'Amount', 'text-right')}
+                  {canManageExpenses && <TableHead className="text-right">Actions</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {paginatedExpenses.map((expense) => (
+                  <TableRow key={expense.id} className="hover:bg-muted/50">
+                    <TableCell className="font-medium">{expense.item}</TableCell>
+                    <TableCell>{expense.category}</TableCell>
+                    <TableCell>{new Date(expense.date).toLocaleDateString()}</TableCell>
+                    <TableCell className="text-right text-destructive font-semibold">${expense.amount.toFixed(2)}</TableCell>
                     {canManageExpenses && (
-                      <Button variant="link" size="sm" className="p-0 h-auto">Edit</Button>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="icon" onClick={() => handleEditExpense(expense)} title="Edit Expense">
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" onClick={() => handleDeleteExpense(expense.id)} className="text-destructive hover:text-destructive" title="Delete Expense">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
                     )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="text-center py-8">
-              <CreditCard className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-              <p className="text-muted-foreground">No expenses recorded yet.</p>
-            </div>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="text-center p-8 shadow-md">
+          <CreditCard className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+          <CardTitle className="text-xl mb-2">No Expenses Recorded Yet</CardTitle>
+          <p className="text-muted-foreground mb-4">
+            {searchTerm ? "No expenses match your search criteria." : "Start by adding a new expense."}
+          </p>
+          {!searchTerm && canManageExpenses && (
+            <Button onClick={handleAddExpense}>
+                <PlusCircle className="mr-2 h-4 w-4" /> Add First Expense
+            </Button>
           )}
-        </CardContent>
-      </Card>
+        </Card>
+      )}
+
+      {paginatedExpenses.length > 0 && totalPages > 1 && (
+        <div className="flex items-center justify-between mt-4">
+          <p className="text-sm text-muted-foreground">
+            Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, filteredAndSortedExpenses.length)} of {filteredAndSortedExpenses.length} expenses.
+          </p>
+          <div className="flex gap-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+              disabled={currentPage === 1}
+            >
+              Previous
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+              disabled={currentPage === totalPages}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
+      {paginatedExpenses.length > 0 && totalPages > 1 && <p className="text-xs text-muted-foreground text-center mt-2">Page {currentPage} of {totalPages}</p>}
+
     </div>
   );
 }

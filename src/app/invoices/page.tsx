@@ -16,6 +16,8 @@ import AddInvoicePaymentForm, { type InvoicePaymentFormInputs } from "@/componen
 import { useToast } from '@/hooks/use-toast';
 import { initialDropdownCategories } from '@/app/settings/page'; 
 
+const ITEMS_PER_PAGE = 5;
+
 const getInvoiceProviders = (): DropdownOptionDisplayItem[] => {
   const providersCategory = initialDropdownCategories.find(cat => cat.id === 'invoiceProviders');
   return providersCategory ? providersCategory.options : [];
@@ -56,6 +58,7 @@ export default function InvoicesPage() {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: 'invoiceDate', direction: 'descending' });
+  const [currentPage, setCurrentPage] = useState(1);
 
 
   useEffect(() => {
@@ -103,9 +106,48 @@ export default function InvoicesPage() {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     },
+    {
+      id: "inv4",
+      invoiceNumber: "INV-2024-004",
+      providerId: "prov1",
+      invoiceDate: new Date("2024-08-01").toISOString(),
+      dueDate: new Date("2024-08-31").toISOString(),
+      totalAmount: 750,
+      itemsDescription: "New dental chair.",
+      status: InvoiceStatus.Pending,
+      payments: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      id: "inv5",
+      invoiceNumber: "INV-2024-005",
+      providerId: "prov2",
+      invoiceDate: new Date("2024-08-10").toISOString(),
+      dueDate: new Date("2024-09-09").toISOString(),
+      totalAmount: 220,
+      itemsDescription: "Software subscription.",
+      status: InvoiceStatus.Pending,
+      payments: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      id: "inv6",
+      invoiceNumber: "INV-2024-006",
+      providerId: "prov3",
+      invoiceDate: new Date("2024-07-20").toISOString(),
+      dueDate: new Date("2024-08-19").toISOString(),
+      totalAmount: 450,
+      itemsDescription: "Website maintenance.",
+      status: InvoiceStatus.PartiallyPaid,
+      payments: [{ id: "p3", paymentDate: new Date("2024-08-01").toISOString(), amountPaid: 100, paymentMode: SupplierPaymentMode.BankTransfer }],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
   ]);
 
-  const displayInvoices = useMemo(() => {
+  const filteredAndSortedInvoices = useMemo(() => {
     let processedInvoices = invoices.map(inv => {
       const provider = invoiceProviders.find(p => p.id === inv.providerId);
       const updatedStatus = updateInvoiceStatus(inv);
@@ -140,6 +182,13 @@ export default function InvoicesPage() {
     }
     return processedInvoices;
   }, [invoices, invoiceProviders, searchTerm, sortConfig]);
+
+  const totalPages = Math.ceil(filteredAndSortedInvoices.length / ITEMS_PER_PAGE);
+  const paginatedInvoices = useMemo(() => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const endIndex = startIndex + ITEMS_PER_PAGE;
+    return filteredAndSortedInvoices.slice(startIndex, endIndex);
+  }, [filteredAndSortedInvoices, currentPage]);
 
 
   const handleAddInvoice = () => {
@@ -225,6 +274,7 @@ export default function InvoicesPage() {
       direction = 'descending';
     }
     setSortConfig({ key, direction });
+    setCurrentPage(1);
   };
 
   const renderSortIcon = (columnKey: SortableInvoiceKeys) => {
@@ -292,12 +342,12 @@ export default function InvoicesPage() {
           type="text"
           placeholder="Search by invoice # or provider..."
           value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
+          onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
           className="max-w-sm"
         />
       </div>
       
-      {displayInvoices.length > 0 ? (
+      {paginatedInvoices.length > 0 ? (
         <Card className="shadow-lg">
           <CardHeader>
             <CardTitle>Invoice List</CardTitle>
@@ -318,7 +368,7 @@ export default function InvoicesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {displayInvoices.map((invoice) => (
+                {paginatedInvoices.map((invoice) => (
                   <TableRow key={invoice.id} className="hover:bg-muted/50">
                     <TableCell className="font-medium">{invoice.invoiceNumber}</TableCell>
                     <TableCell>{invoice.providerName}</TableCell>
@@ -362,6 +412,34 @@ export default function InvoicesPage() {
           )}
         </Card>
       )}
+
+       {paginatedInvoices.length > 0 && totalPages > 1 && (
+        <div className="flex items-center justify-between mt-4">
+          <p className="text-sm text-muted-foreground">
+            Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, filteredAndSortedInvoices.length)} of {filteredAndSortedInvoices.length} invoices.
+          </p>
+          <div className="flex gap-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+              disabled={currentPage === 1}
+            >
+              Previous
+            </Button>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+              disabled={currentPage === totalPages}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
+       {paginatedInvoices.length > 0 && totalPages > 1 && <p className="text-xs text-muted-foreground text-center mt-2">Page {currentPage} of {totalPages}</p>}
+
 
       {/* Add/Edit Invoice Dialog */}
       <Dialog open={isAddEditInvoiceDialogOpen} onOpenChange={(isOpen) => {
@@ -452,3 +530,4 @@ export default function InvoicesPage() {
     </div>
   );
 }
+
