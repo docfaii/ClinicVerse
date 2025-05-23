@@ -1,8 +1,8 @@
 
 'use client';
 
-import type { PatientVisit, UserRole as AppUserRole } from '@/types';
-import { VisitStatus } from '@/types';
+import type { PatientVisit } from '@/types';
+import { UserRole as AppUserRole, VisitStatus } from '@/types'; // Corrected import
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from '@/components/ui/badge';
@@ -41,7 +41,7 @@ export default function PatientVisitsTable({ visits, onEdit, onDelete, currentUs
 
   const createSortableHeader = (columnKey: keyof PatientVisit | 'paymentStatus' | 'labWorkSummary', label: string, className?: string) => (
     <TableHead className={className}>
-      <Button variant="ghost" onClick={() => onSort(columnKey)} className="px-1 py-0 h-auto hover:bg-transparent">
+      <Button variant="ghost" onClick={() => onSort(columnKey)} className="px-1 py-0 h-auto hover:bg-transparent font-semibold">
         {label}
         {renderSortIcon(columnKey)}
       </Button>
@@ -102,6 +102,7 @@ export default function PatientVisitsTable({ visits, onEdit, onDelete, currentUs
                     ${visit.status === VisitStatus.Scheduled ? 'bg-blue-500/20 text-blue-700 border-blue-500' : ''}
                     ${visit.status === VisitStatus.Cancelled ? 'bg-red-500/20 text-red-700 border-red-500' : ''}
                     ${visit.status === VisitStatus.AwaitingPayment ? 'bg-orange-500/20 text-orange-700 border-orange-500' : ''}
+                    ${visit.status === VisitStatus.FollowUpNeeded ? 'bg-purple-500/20 text-purple-700 border-purple-500' : ''}
                   `}
                 >
                   {visit.status}
@@ -156,3 +157,4 @@ export default function PatientVisitsTable({ visits, onEdit, onDelete, currentUs
     </Table>
   );
 }
+
