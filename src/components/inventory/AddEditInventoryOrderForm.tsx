@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, Controller, useFieldArray, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -12,13 +12,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CardContent } from '@/components/ui/card';
 import { DialogFooter } from '@/components/ui/dialog';
-import { PlusCircle, Trash2 } from 'lucide-react';
+import { PlusCircle, Trash2, Loader2 } from 'lucide-react';
 import type { InventoryOrder, InventoryOrderItem, InventoryItem as MainInventoryItem, DropdownOptionDisplayItem, InventoryOrderStatus as OrderStatusEnum } from '@/types';
-import { InventoryOrderStatus } from '@/types'; // Enum for status
+import { InventoryOrderStatus } from '@/types'; 
 
 const orderItemSchema = z.object({
   inventoryItemId: z.string().min(1, 'Item selection is required.'),
-  itemName: z.string().optional(), // For display, not part of form submission directly needed by schema
+  itemName: z.string().optional(), 
   quantityOrdered: z.preprocess(
     (val) => parseInt(z.string().parse(val), 10),
     z.number().min(1, 'Quantity must be at least 1.')
@@ -40,7 +40,6 @@ const inventoryOrderSchema = z.object({
 });
 
 export type InventoryOrderFormInputs = z.infer<typeof inventoryOrderSchema>;
-// For useFieldArray, we need a slightly different type that might include temp IDs if needed, but schema is fine
 export type InventoryOrderItemFormInputs = z.infer<typeof orderItemSchema>;
 
 
@@ -48,7 +47,7 @@ interface AddEditInventoryOrderFormProps {
   order: InventoryOrder | null;
   suppliersList: DropdownOptionDisplayItem[];
   inventoryItemsList: MainInventoryItem[];
-  onSave: (orderData: InventoryOrder) => void;
+  onSave: (orderData: InventoryOrder) => Promise<void> | void;
   onCancel: () => void;
 }
 
@@ -59,6 +58,7 @@ export default function AddEditInventoryOrderForm({
   onSave,
   onCancel,
 }: AddEditInventoryOrderFormProps) {
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { register, handleSubmit, control, reset, watch, formState: { errors } } = useForm<InventoryOrderFormInputs>({
     resolver: zodResolver(inventoryOrderSchema),
     defaultValues: {
@@ -69,7 +69,7 @@ export default function AddEditInventoryOrderForm({
       status: order?.status || InventoryOrderStatus.Draft,
       items: order?.items.map(item => ({
         inventoryItemId: item.inventoryItemId,
-        itemName: item.itemName, // This should be pre-filled if editing
+        itemName: item.itemName, 
         quantityOrdered: item.quantityOrdered,
         costPerItem: item.costPerItem,
       })) || [{ inventoryItemId: '', quantityOrdered: 1, costPerItem: 0 }],
@@ -104,7 +104,7 @@ export default function AddEditInventoryOrderForm({
       });
     } else {
       reset({
-        orderNumber: `PO-${Date.now().toString().slice(-6)}`, // Suggested PO number
+        orderNumber: `PO-${Date.now().toString().slice(-6)}`, 
         supplierId: '',
         orderDate: new Date().toISOString().split('T')[0],
         expectedDeliveryDate: '',
@@ -125,16 +125,17 @@ export default function AddEditInventoryOrderForm({
     }, 0);
   };
 
-  const onSubmitHandler: SubmitHandler<InventoryOrderFormInputs> = (data) => {
+  const onSubmitHandler: SubmitHandler<InventoryOrderFormInputs> = async (data) => {
+    setIsSubmitting(true);
     const totalCost = data.items.reduce((sum, item) => sum + (item.quantityOrdered * item.costPerItem), 0);
     
     const processedOrderItems: InventoryOrderItem[] = data.items.map((item, index) => ({
-      id: order?.items[index]?.id || `new-item-${Date.now()}-${index}`, // Preserve existing item IDs or generate new ones
+      id: order?.items[index]?.id || `new-item-${Date.now()}-${index}`, 
       inventoryItemId: item.inventoryItemId,
       itemName: inventoryItemsList.find(i => i.id === item.inventoryItemId)?.name || 'Unknown Item',
       quantityOrdered: item.quantityOrdered,
       costPerItem: item.costPerItem,
-      quantityReceived: order?.items[index]?.quantityReceived || 0, // Preserve or default for new
+      quantityReceived: order?.items[index]?.quantityReceived || 0, 
     }));
 
     const finalOrderData: InventoryOrder = {
@@ -145,11 +146,17 @@ export default function AddEditInventoryOrderForm({
       expectedDeliveryDate: data.expectedDeliveryDate ? new Date(data.expectedDeliveryDate).toISOString() : undefined,
       status: data.status,
       items: processedOrderItems,
-      totalCost, // Calculated total cost
+      totalCost, 
       notes: data.notes,
       updatedAt: new Date().toISOString(),
     };
-    onSave(finalOrderData);
+    try {
+        await onSave(finalOrderData);
+    } catch(error) {
+        console.error("Error saving order:", error);
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   return (
@@ -251,7 +258,6 @@ export default function AddEditInventoryOrderForm({
               <Button type="button" variant="destructive" size="icon" onClick={() => remove(index)} title="Remove Item" className="self-end">
                 <Trash2 className="h-4 w-4" />
               </Button>
-               {/* Display Line Subtotal */}
               <div className="col-span-full text-sm text-muted-foreground">
                 Line Subtotal: ${((Number(watchedItems[index]?.quantityOrdered) || 0) * (Number(watchedItems[index]?.costPerItem) || 0)).toFixed(2)}
               </div>
@@ -275,8 +281,10 @@ export default function AddEditInventoryOrderForm({
 
       </CardContent>
       <DialogFooter className="p-4 border-t">
-        <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
-        <Button type="submit">Save Order</Button>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>Cancel</Button>
+        <Button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : 'Save Order'}
+        </Button>
       </DialogFooter>
     </form>
   );

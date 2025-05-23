@@ -11,8 +11,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useForm, Controller, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { SupplierPaymentMode, type SupplierInvoicePayment } from '@/types';
+import { Loader2 } from 'lucide-react';
 
 const paymentSchema = z.object({
   paymentDate: z.string().refine((val) => !isNaN(Date.parse(val)), { message: 'Invalid payment date.' }),
@@ -28,18 +29,19 @@ const paymentSchema = z.object({
 export type InvoicePaymentFormInputs = z.infer<typeof paymentSchema>;
 
 interface AddInvoicePaymentFormProps {
-  onSave: (paymentData: InvoicePaymentFormInputs) => void;
+  onSave: (paymentData: InvoicePaymentFormInputs) => Promise<void> | void;
   onCancel: () => void;
   invoiceTotal: number;
   currentBalance: number;
 }
 
 export default function AddInvoicePaymentForm({ onSave, onCancel, invoiceTotal, currentBalance }: AddInvoicePaymentFormProps) {
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { register, handleSubmit, control, reset, formState: { errors }, watch } = useForm<InvoicePaymentFormInputs>({
     resolver: zodResolver(paymentSchema),
     defaultValues: {
       paymentDate: new Date().toISOString().split('T')[0],
-      amountPaid: Math.max(0, currentBalance), // Default to remaining balance, but not less than 0
+      amountPaid: Math.max(0, currentBalance), 
       paymentMode: SupplierPaymentMode.BankTransfer,
       referenceNumber: '',
       notes: '',
@@ -49,21 +51,26 @@ export default function AddInvoicePaymentForm({ onSave, onCancel, invoiceTotal, 
   const amountPaidValue = watch("amountPaid");
 
   useEffect(() => {
-    // Reset amountPaid if currentBalance changes (e.g. another payment added while form is open for a different invoice)
-    // Or simply initialize with currentBalance
      reset(prev => ({...prev, amountPaid: Math.max(0, currentBalance)}));
   }, [currentBalance, reset])
 
 
-  const onSubmit: SubmitHandler<InvoicePaymentFormInputs> = (data) => {
-    onSave(data);
-    reset({ // Reset form after successful save
-      paymentDate: new Date().toISOString().split('T')[0],
-      amountPaid: 0, // Reset to 0 or next current balance if applicable
-      paymentMode: SupplierPaymentMode.BankTransfer,
-      referenceNumber: '',
-      notes: '',
-    });
+  const onSubmit: SubmitHandler<InvoicePaymentFormInputs> = async (data) => {
+    setIsSubmitting(true);
+    try {
+        await onSave(data);
+        reset({ 
+          paymentDate: new Date().toISOString().split('T')[0],
+          amountPaid: 0, 
+          paymentMode: SupplierPaymentMode.BankTransfer,
+          referenceNumber: '',
+          notes: '',
+        });
+    } catch (error) {
+        console.error("Error saving payment:", error);
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   return (
@@ -122,10 +129,11 @@ export default function AddInvoicePaymentForm({ onSave, onCancel, invoiceTotal, 
         </div>
       </CardContent>
       <DialogFooter className="p-4 border-t">
-        <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
-        <Button type="submit" disabled={amountPaidValue <=0 || amountPaidValue > invoiceTotal}>Save Payment</Button>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>Cancel</Button>
+        <Button type="submit" disabled={isSubmitting || amountPaidValue <=0 || amountPaidValue > invoiceTotal}>
+          {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : 'Save Payment'}
+        </Button>
       </DialogFooter>
     </form>
   );
 }
-

@@ -7,30 +7,28 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PlusCircle, Users, ArrowUpDown, Search, ListFilter, AlertTriangle, CalendarCheck2, FlaskConical } from "lucide-react";
-import type { PatientVisit, PaymentDetail, LabWorkItem } from "@/types"; // UserRole removed from type-only import
-import { VisitStatus, PaymentMode, LabWorkStatus, UserRole } from "@/types"; // UserRole added as value import
+import { PlusCircle, Users, ArrowUpDown, Search, ListFilter, AlertTriangle, CalendarCheck2, FlaskConical, Edit, Trash2 } from "lucide-react";
+import type { PatientVisit, PaymentDetail, LabWorkItem } from "@/types";
+import { VisitStatus, PaymentMode, LabWorkStatus, UserRole } from "@/types";
 import AddEditVisitForm from "@/components/patients/AddEditVisitForm";
 import PatientVisitsTable from "@/components/patients/PatientVisitsTable";
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/AuthContext';
+import { Skeleton } from '@/components/ui/skeleton';
 
-// Helper function to calculate total paid amount
 export const calculateTotalPaid = (payments: PaymentDetail[] | undefined): number => {
   if (!payments) return 0;
   return payments.reduce((sum, payment) => sum + payment.amountPaid, 0);
 };
 
-// Helper function to determine payment status
 export const getPaymentStatus = (totalBill: number, payments: PaymentDetail[] | undefined): string => {
   const totalPaid = calculateTotalPaid(payments);
-  if (totalBill === 0 && totalPaid === 0) return "N/A"; // If bill is 0 and nothing paid
+  if (totalBill === 0 && totalPaid === 0) return "N/A"; 
   if (totalPaid >= totalBill) return "Paid";
   if (totalPaid > 0) return "Partially Paid";
   return "Unpaid";
 };
 
-// Helper function to get a summary of lab work statuses
 export const getLabWorkSummary = (labItems: LabWorkItem[] | undefined): string => {
   if (!labItems || labItems.length === 0) return "No Lab Work";
   const pendingCount = labItems.filter(item => item.status === LabWorkStatus.SentToLab || item.status === LabWorkStatus.Pending).length;
@@ -83,7 +81,7 @@ export default function PatientsPage() {
       id: "2",
       patientName: "Jane Smith",
       patientId: "P002",
-      date: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days ago
+      date: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), 
       reason: "Filling for #14",
       treatmentsPerformed: ["Composite Filling (MOD) #14"],
       clinicianNotes: "Deep caries removed. Patient tolerated procedure well. Post-op instructions given.",
@@ -181,22 +179,29 @@ export default function PatientsPage() {
   };
   
   const handleSaveVisit = (visitData: PatientVisit) => {
-    if (editingVisit) {
-      setVisits(prev => prev.map(v => (v.id === visitData.id ? { ...visitData, updatedAt: new Date().toISOString() } : v)));
-      toast({ title: "Visit Updated", description: `Visit for ${visitData.patientName} has been updated.`});
-    } else {
-      const newVisitWithId: PatientVisit = {
-        ...visitData,
-        id: String(Date.now()), 
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        paymentDetails: visitData.paymentDetails || [],
-        labWorkItems: visitData.labWorkItems || [],
-      };
-      setVisits(prev => [newVisitWithId, ...prev]);
-      toast({ title: "Visit Added", description: `New visit for ${visitData.patientName} has been added.`});
-    }
-    setEditingVisit(null); 
+    // Simulate async operation for spinner
+    return new Promise<void>((resolve) => {
+      setTimeout(() => {
+        if (editingVisit) {
+          setVisits(prev => prev.map(v => (v.id === visitData.id ? { ...visitData, updatedAt: new Date().toISOString() } : v)));
+          toast({ title: "Visit Updated", description: `Visit for ${visitData.patientName} has been updated.`});
+        } else {
+          const newVisitWithId: PatientVisit = {
+            ...visitData,
+            id: String(Date.now()), 
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            paymentDetails: visitData.paymentDetails || [],
+            labWorkItems: visitData.labWorkItems || [],
+          };
+          setVisits(prev => [newVisitWithId, ...prev]);
+          toast({ title: "Visit Added", description: `New visit for ${visitData.patientName} has been added.`});
+        }
+        setEditingVisit(null); 
+        setIsAddEditVisitDialogOpen(false);
+        resolve();
+      }, 500);
+    });
   };
 
   const handleSort = (key: keyof PatientVisit | 'paymentStatus' | 'labWorkSummary') => {
@@ -205,18 +210,18 @@ export default function PatientsPage() {
       direction = 'descending';
     }
     setSortConfig({ key, direction });
-    setCurrentPage(1); // Reset to first page on sort change
+    setCurrentPage(1); 
   };
 
   const handleViewChange = (view: ActiveView) => {
     setActiveView(view);
-    setCurrentPage(1); // Reset to first page on view change
+    setCurrentPage(1); 
+    setSearchTerm(''); 
   };
 
   const filteredAndSortedVisits = useMemo(() => {
     let processedVisits = [...visits];
 
-    // Filter by active view
     switch (activeView) {
       case 'pendingCases':
         processedVisits = processedVisits.filter(
@@ -235,11 +240,9 @@ export default function PatientsPage() {
         break;
       case 'all':
       default:
-        // No additional filtering for 'all'
         break;
     }
 
-    // Filter by search term
     if (searchTerm) {
       processedVisits = processedVisits.filter(visit =>
         visit.patientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -248,7 +251,6 @@ export default function PatientsPage() {
       );
     }
 
-    // Sort
     if (sortConfig !== null) {
       processedVisits.sort((a, b) => {
         let aValue: any;
@@ -294,16 +296,42 @@ export default function PatientsPage() {
 
   if (!mounted) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="flex items-center justify-between">
+      <div className="space-y-6">
+        <div className="flex items-center justify-between animate-pulse">
           <div className="h-8 bg-muted rounded w-1/3"></div>
-          {canAddVisit && <div className="h-10 bg-primary rounded w-36"></div>}
+          <div className="h-10 bg-primary rounded w-36"></div>
         </div>
-        <div className="h-10 bg-muted rounded w-full md:w-1/3"></div> {/* Placeholder for Tabs and Search */}
-        <Card>
-          <CardHeader><div className="h-6 bg-muted rounded w-1/4"></div></CardHeader>
-          <CardContent><div className="h-60 bg-muted rounded"></div></CardContent>
-        </Card>
+        <div className="h-10 bg-muted rounded w-full animate-pulse mb-4"></div> {/* Placeholder for Tabs */}
+        <div className="h-10 bg-muted rounded w-full md:w-1/3 animate-pulse mb-4"></div> {/* Placeholder for Search */}
+        
+        {/* Skeleton Table */}
+        <div className="space-y-2 animate-pulse">
+            <div className="flex justify-between py-2">
+                <Skeleton className="h-6 w-1/4" />
+                <Skeleton className="h-6 w-1/4" />
+                <Skeleton className="h-6 w-1/4" />
+                <Skeleton className="h-6 w-1/5" />
+            </div>
+            {[...Array(ITEMS_PER_PAGE)].map((_, i) => (
+                <div key={i} className="flex items-center space-x-4 p-4 border-b">
+                    <Skeleton className="h-10 w-10 rounded-full" />
+                    <div className="space-y-2 flex-1">
+                        <Skeleton className="h-4 w-3/4" />
+                        <Skeleton className="h-3 w-1/2" />
+                    </div>
+                    <Skeleton className="h-4 w-1/4" />
+                    <Skeleton className="h-4 w-1/4" />
+                    <Skeleton className="h-4 w-1/5" />
+                </div>
+            ))}
+        </div>
+         <div className="flex items-center justify-between mt-4 animate-pulse">
+            <Skeleton className="h-4 w-1/4" />
+            <div className="flex gap-2">
+                <Skeleton className="h-9 w-20" />
+                <Skeleton className="h-9 w-20" />
+            </div>
+        </div>
       </div>
     );
   }
@@ -346,18 +374,11 @@ export default function PatientsPage() {
           />
         </div>
       
-        <TabsContent value="all">
-          {/* Content is rendered below for active tab */}
-        </TabsContent>
-        <TabsContent value="pendingCases">
-          {/* Content is rendered below for active tab */}
-        </TabsContent>
-        <TabsContent value="followUp">
-          {/* Content is rendered below for active tab */}
-        </TabsContent>
-        <TabsContent value="pendingLabWork">
-          {/* Content is rendered below for active tab */}
-        </TabsContent>
+        {/* TabsContent are just containers; the table below will render based on filteredAndSortedVisits which depends on activeView */}
+        <TabsContent value="all"></TabsContent>
+        <TabsContent value="pendingCases"></TabsContent>
+        <TabsContent value="followUp"></TabsContent>
+        <TabsContent value="pendingLabWork"></TabsContent>
       </Tabs>
       
       {paginatedVisits.length > 0 ? (
@@ -414,8 +435,8 @@ export default function PatientsPage() {
       )}
 
       <Dialog open={isAddEditVisitDialogOpen} onOpenChange={(isOpen) => {
-        setIsAddEditVisitDialogOpen(isOpen);
-        if (!isOpen) setEditingVisit(null); 
+        if (!isAddEditVisitDialogOpen) setEditingVisit(null); // Clear editingVisit only when dialog is about to close
+         setIsAddEditVisitDialogOpen(isOpen);
       }}>
         <DialogContent className="sm:max-w-[600px]"> 
           <DialogHeader>
@@ -426,10 +447,7 @@ export default function PatientsPage() {
           </DialogHeader>
           <AddEditVisitForm 
             visit={editingVisit} 
-            onSave={(data) => {
-              handleSaveVisit(data);
-              setIsAddEditVisitDialogOpen(false);
-            }} 
+            onSave={handleSaveVisit}
             onCancel={() => {
               setIsAddEditVisitDialogOpen(false);
               setEditingVisit(null);
@@ -440,4 +458,3 @@ export default function PatientsPage() {
     </div>
   );
 }
-

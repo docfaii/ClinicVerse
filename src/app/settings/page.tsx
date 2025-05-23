@@ -10,20 +10,22 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DollarSign, Palette, ListChecks, UserCog, Bell, Trash2, PlusCircle, Tag, PaletteIcon, SmilePlus, CreditCard as CreditCardIcon, Stethoscope, Briefcase, FileText, BuildingIcon, Edit, UserPlus, Users } from "lucide-react";
+import { DollarSign, Palette, ListChecks, UserCog, Bell, Trash2, PlusCircle, Tag, PaletteIcon, SmilePlus, CreditCard as CreditCardIcon, Stethoscope, Briefcase, FileText, BuildingIcon, Edit, UserPlus, Users, Loader2 } from "lucide-react";
 import { useState, useEffect, useMemo } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SketchPicker, type ColorResult } from 'react-color';
 import { ScrollArea } from "@/components/ui/scroll-area";
 import * as LucideIcons from 'lucide-react';
-import type { DropdownOptionDisplayItem, User } from '@/types';
-import { UserRole, UserStatus } from '@/types';
+import type { DropdownOptionDisplayItem, User, VisitStatus as VisitStatusEnum, InvoiceStatus as InvoiceStatusEnum, InventoryOrderStatus as InventoryOrderStatusEnum } from '@/types'; // Adjusted imports
+import { UserRole, UserStatus, VisitStatus, InvoiceStatus, InventoryOrderStatus } from '@/types'; // Value imports
 import { useAuth } from '@/context/AuthContext';
 import { mockUsers as initialMockUsers } from '@/config/site';
 import { useToast } from "@/hooks/use-toast";
 import { useForm, Controller, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { Badge } from "@/components/ui/badge";
+
 
 type DropdownCategory = {
   id: string;
@@ -46,6 +48,21 @@ export const initialDropdownCategories: DropdownCategory[] = [
       { id: 'vt3', name: 'Emergency', icon: 'AlertTriangle', color: '#e74c3c', badgeStyle: 'destructive' },
     ],
     newItemPlaceholder: 'New visit type',
+  },
+  {
+    id: 'visitStatuses', 
+    title: 'Visit Statuses',
+    description: 'Customize appearance of patient visit statuses.',
+    icon: ListChecks,
+    options: [
+      { id: VisitStatus.Scheduled, name: 'Scheduled', icon: 'CalendarDays', color: '#3498db', badgeStyle: 'outline' },
+      { id: VisitStatus.Completed, name: 'Completed', icon: 'CheckCircle2', color: '#2ecc71', badgeStyle: 'default' },
+      { id: VisitStatus.Cancelled, name: 'Cancelled', icon: 'XCircle', color: '#e74c3c', badgeStyle: 'destructive' },
+      { id: VisitStatus.PendingLabWork, name: 'Pending Lab Work', icon: 'FlaskConical', color: '#f1c40f', badgeStyle: 'secondary' },
+      { id: VisitStatus.AwaitingPayment, name: 'Awaiting Payment', icon: 'Hourglass', color: '#e67e22', badgeStyle: 'outline' },
+      { id: VisitStatus.FollowUpNeeded, name: 'Follow-up Needed', icon: 'Repeat', color: '#9b59b6', badgeStyle: 'secondary' },
+    ],
+    newItemPlaceholder: 'New visit status type',
   },
   {
     id: 'expenseCategories',
@@ -95,7 +112,7 @@ export const initialDropdownCategories: DropdownCategory[] = [
     newItemPlaceholder: 'New lab name',
   },
   {
-    id: 'invoiceProviders', // For Supplier Invoices
+    id: 'invoiceProviders', 
     title: 'Invoice Providers / Suppliers',
     description: 'Manage list of suppliers or service providers for clinic invoices.',
     icon: BuildingIcon, 
@@ -105,13 +122,43 @@ export const initialDropdownCategories: DropdownCategory[] = [
         { id: 'prov3', name: 'Marketing Solutions Ltd.', icon: 'Lightbulb', color: '#16a085' },
     ],
     newItemPlaceholder: 'New provider/supplier name',
-  }
+  },
+  {
+    id: 'invoiceStatuses', 
+    title: 'Invoice Statuses',
+    description: 'Customize appearance of supplier invoice statuses.',
+    icon: FileText,
+    options: [
+      { id: InvoiceStatus.Draft, name: 'Draft', icon: 'FilePenLine', color: '#7f8c8d', badgeStyle: 'outline' },
+      { id: InvoiceStatus.Pending, name: 'Pending', icon: 'FileClock', color: '#3498db', badgeStyle: 'secondary' },
+      { id: InvoiceStatus.PartiallyPaid, name: 'Partially Paid', icon: 'PieChart', color: '#f1c40f', badgeStyle: 'secondary' },
+      { id: InvoiceStatus.Paid, name: 'Paid', icon: 'CheckCircle', color: '#2ecc71', badgeStyle: 'default' },
+      { id: InvoiceStatus.Overdue, name: 'Overdue', icon: 'CalendarX2', color: '#e74c3c', badgeStyle: 'destructive' },
+      { id: InvoiceStatus.Cancelled, name: 'Cancelled', icon: 'FileX2', color: '#95a5a6', badgeStyle: 'outline' },
+    ],
+    newItemPlaceholder: 'New invoice status type',
+  },
+  {
+    id: 'inventoryOrderStatuses',
+    title: 'Inventory Order Statuses',
+    description: 'Customize appearance of inventory order statuses.',
+    icon: ListChecks,
+    options: [
+      { id: InventoryOrderStatus.Draft, name: 'Draft', icon: 'Edit3', color: '#7f8c8d', badgeStyle: 'outline' },
+      { id: InventoryOrderStatus.Ordered, name: 'Ordered', icon: 'ShoppingCart', color: '#3498db', badgeStyle: 'secondary' },
+      { id: InventoryOrderStatus.PartiallyReceived, name: 'Partially Received', icon: 'Truck', color: '#f1c40f', badgeStyle: 'secondary' },
+      { id: InventoryOrderStatus.Received, name: 'Received', icon: 'Archive', color: '#2ecc71', badgeStyle: 'default' },
+      { id: InventoryOrderStatus.Cancelled, name: 'Cancelled', icon: 'Ban', color: '#e74c3c', badgeStyle: 'destructive' },
+    ],
+    newItemPlaceholder: 'New inventory order status',
+  },
 ];
 
-const lucideIconNames = Object.keys(LucideIcons).filter(key => key !== 'createLucideIcon' && key !== 'LucideIcon' && key !== 'default') as (keyof typeof LucideIcons)[];
+const lucideIconNames = Object.keys(LucideIcons).filter(key => key !== 'createLucideIcon' && key !== 'LucideIcon' && key !== 'default' && key !== 'Loader2') as (keyof typeof LucideIcons)[];
+
 
 const userFormSchema = z.object({
-  id: z.string().optional(), // Only present when editing
+  id: z.string().optional(), 
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
   email: z.string().email({ message: "Invalid email address." }),
   role: z.nativeEnum(UserRole),
@@ -130,11 +177,12 @@ export default function SettingsPage() {
   
   const [mounted, setMounted] = useState(false);
 
-  // User Management State
   const [managedUsers, setManagedUsers] = useState<User[]>([]);
   const [isInviteUserDialogOpen, setIsInviteUserDialogOpen] = useState(false);
   const [isEditUserDialogOpen, setIsEditUserDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [isUserFormSubmitting, setIsUserFormSubmitting] = useState(false);
+
 
   const { register: registerUserForm, handleSubmit: handleSubmitUserForm, control: controlUserForm, reset: resetUserForm, formState: { errors: userFormErrors } } = useForm<UserFormInputs>({
     resolver: zodResolver(userFormSchema),
@@ -142,7 +190,6 @@ export default function SettingsPage() {
   
   useEffect(() => {
     setMounted(true);
-    // Initialize managedUsers from mockUsers (convert object to array)
     setManagedUsers(Object.values(initialMockUsers));
   }, []);
 
@@ -222,16 +269,19 @@ export default function SettingsPage() {
     setIsEditUserDialogOpen(true);
   };
 
-  const onSaveUser: SubmitHandler<UserFormInputs> = (data) => {
-    if (editingUser) { // Editing existing user
+  const onSaveUser: SubmitHandler<UserFormInputs> = async (data) => {
+    setIsUserFormSubmitting(true);
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    if (editingUser) { 
       setManagedUsers(prevUsers => 
         prevUsers.map(u => u.id === editingUser.id ? { ...u, ...data, status: data.status || UserStatus.Active } : u)
       );
       toast({ title: "User Updated", description: `${data.name}'s details have been updated.` });
       setIsEditUserDialogOpen(false);
-    } else { // Inviting new user
+    } else { 
       const newUser: User = {
-        id: `user-${Date.now()}`, // Simple unique ID
+        id: `user-${Date.now()}`, 
         name: data.name,
         email: data.email,
         role: data.role,
@@ -243,6 +293,7 @@ export default function SettingsPage() {
       setIsInviteUserDialogOpen(false);
     }
     setEditingUser(null);
+    setIsUserFormSubmitting(false);
   };
 
   const toggleUserStatus = (userId: string) => {
@@ -287,381 +338,387 @@ export default function SettingsPage() {
   }
 
   return (
-    <ScrollArea className="h-[calc(100vh-var(--header-height,4rem))]">
-    <div className="space-y-8 max-w-4xl mx-auto p-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-        <p className="text-muted-foreground">Manage your clinic's preferences and configurations.</p>
-      </div>
+    <>
+      <ScrollArea className="h-[calc(100vh-var(--header-height,4rem))]">
+      <div className="space-y-8 max-w-4xl mx-auto p-6">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+          <p className="text-muted-foreground">Manage your clinic's preferences and configurations.</p>
+        </div>
 
-      <Card className="shadow-lg">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><UserCog /> Account Settings</CardTitle>
-          <CardDescription>Update your personal information and account preferences.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <Label htmlFor="profileName">Full Name</Label>
-            <Input id="profileName" defaultValue={currentUser?.name || "User"} />
-          </div>
-          <div>
-            <Label htmlFor="profileEmail">Email Address</Label>
-            <Input id="profileEmail" type="email" defaultValue={currentUser?.email || ""} readOnly />
-          </div>
-          <Button>Update Profile</Button>
-        </CardContent>
-      </Card>
-
-      {/* User Management Card - Visible only to Admins */}
-      {isSuperAdmin && (
         <Card className="shadow-lg">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2"><Users /> User Management</CardTitle>
-              <CardDescription>Manage users, roles, and statuses within your clinic.</CardDescription>
-            </div>
-            <Button onClick={handleInviteUser} size="sm">
-              <UserPlus className="mr-2 h-4 w-4" /> Invite New User
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {managedUsers.length > 0 ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {managedUsers.map((user) => (
-                    <TableRow key={user.id}>
-                      <TableCell className="font-medium">{user.name}</TableCell>
-                      <TableCell>{user.email}</TableCell>
-                      <TableCell>{user.role}</TableCell>
-                      <TableCell>
-                        <Badge variant={user.status === UserStatus.Active ? "default" : "outline"}
-                               className={user.status === UserStatus.Active ? "bg-green-500/20 text-green-700 border-green-500" : "bg-yellow-500/20 text-yellow-700 border-yellow-500"}>
-                          {user.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" onClick={() => handleEditUser(user)} title="Edit User">
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          onClick={() => toggleUserStatus(user.id)}
-                          title={user.status === UserStatus.Active ? "Deactivate User" : "Activate User"}
-                          className={user.status === UserStatus.Active ? "text-destructive hover:text-destructive" : "text-green-600 hover:text-green-600"}
-                        >
-                          <Trash2 className="h-4 w-4" /> {/* Using Trash2 as a stand-in for activate/deactivate toggle */}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            ) : (
-              <p className="text-muted-foreground text-center">No users to display.</p>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      <Card className="shadow-lg">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><DollarSign /> Currency Settings</CardTitle>
-          <CardDescription>Choose the default currency for financial transactions.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <Label htmlFor="currency">Default Currency</Label>
-            <Select value={currency} onValueChange={setCurrency} disabled={!canManageGlobalSettings}>
-              <SelectTrigger id="currency" className="w-[200px]">
-                <SelectValue placeholder="Select currency" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="USD">USD ($)</SelectItem>
-                <SelectItem value="EUR">EUR (€)</SelectItem>
-                <SelectItem value="GBP">GBP (£)</SelectItem>
-                <SelectItem value="CAD">CAD (C$)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <p className="text-sm text-muted-foreground">Current currency: {currency}</p>
-        </CardContent>
-      </Card>
-      
-      <Card className="shadow-lg">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Palette /> Visual Styles</CardTitle>
-          <CardDescription>Customize the look and feel of the application.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="darkModeToggle">Dark Mode</Label>
-             <Switch id="darkModeToggle" disabled /> 
-             <p className="text-xs text-muted-foreground">Theme toggle coming soon.</p>
-          </div>
-        </CardContent>
-      </Card>
-
-      {dropdownCategories.map((category) => (
-        <Card key={category.id} className="shadow-lg">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><category.icon /> {category.title}</CardTitle>
-            <CardDescription>{category.description}</CardDescription>
+            <CardTitle className="flex items-center gap-2"><UserCog /> Account Settings</CardTitle>
+            <CardDescription>Update your personal information and account preferences.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <ul className="space-y-3">
-              {category.options.map((option) => (
-                <li key={option.id} className="flex items-center justify-between p-3 border rounded-md hover:bg-muted/50">
-                  <div className="flex items-center gap-3 flex-grow">
-                    <Popover>
-                      <PopoverTrigger asChild disabled={!canManageGlobalSettings}>
-                        <Button variant="ghost" size="sm" className="p-1 h-auto" disabled={!canManageGlobalSettings}>
-                          {renderLucideIcon(option.icon, { style: { color: option.color || 'hsl(var(--foreground))' } })}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0">
-                         <Select
-                            value={option.icon || ''}
-                            onValueChange={(value) => handleOptionChange(category.id, option.id, 'icon', value as keyof typeof LucideIcons)}
-                          >
-                            <SelectTrigger className="w-[180px]">
-                              <SelectValue placeholder="Select icon" />
-                            </SelectTrigger>
-                            <SelectContent className="max-h-60 overflow-y-auto">
-                              <SelectItem value=""><em>No Icon</em></SelectItem>
-                              {lucideIconNames.map(iconName => (
-                                <SelectItem key={iconName} value={iconName}>
-                                  <div className="flex items-center gap-2">
-                                    {renderLucideIcon(iconName)} {iconName}
-                                  </div>
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                      </PopoverContent>
-                    </Popover>
-
-                    <Input 
-                        value={option.name} 
-                        onChange={(e) => handleOptionChange(category.id, option.id, 'name', e.target.value)}
-                        className="flex-grow h-8"
-                        disabled={!canManageGlobalSettings}
-                    />
-                    
-                    <Popover>
-                        <PopoverTrigger asChild disabled={!canManageGlobalSettings}>
-                            <Button variant="outline" size="icon" className="h-8 w-8 p-0 border" style={{ backgroundColor: option.color || 'transparent' }} disabled={!canManageGlobalSettings}>
-                                <PaletteIcon className="h-4 w-4" style={{ color: option.color ? 'white' : 'hsl(var(--foreground))'}}/>
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0">
-                            <SketchPicker 
-                                color={option.color || '#000000'}
-                                onChangeComplete={(color: ColorResult) => handleOptionChange(category.id, option.id, 'color', color.hex)}
-                            />
-                        </PopoverContent>
-                    </Popover>
-
-                     <Select
-                        value={option.badgeStyle || 'default'}
-                        onValueChange={(value) => handleOptionChange(category.id, option.id, 'badgeStyle', value)}
-                        disabled={!canManageGlobalSettings}
-                      >
-                        <SelectTrigger className="w-[120px] h-8">
-                          <SelectValue placeholder="Style" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="default">Default</SelectItem>
-                          <SelectItem value="secondary">Secondary</SelectItem>
-                          <SelectItem value="outline">Outline</SelectItem>
-                          <SelectItem value="destructive">Destructive</SelectItem>
-                        </SelectContent>
-                      </Select>
-
-                  </div>
-                  {canManageGlobalSettings && (
-                    <Button variant="ghost" size="icon" onClick={() => handleDeleteOption(category.id, option.id)} className="text-destructive hover:text-destructive">
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {canManageGlobalSettings && (
-              <>
-                <Separator />
-                <div className="flex gap-2 mt-1 items-center">
-                  <Input
-                    id={`new-${category.id}`}
-                    placeholder={category.newItemPlaceholder}
-                    value={newOptionInputs[category.id] || ''}
-                    onChange={(e) => handleNewOptionInputChange(category.id, e.target.value)}
-                    className="flex-1"
-                  />
-                  <Button onClick={() => handleAddOption(category.id)} size="sm">
-                    <PlusCircle className="mr-2 h-4 w-4" /> Add
-                  </Button>
-                </div>
-              </>
-            )}
+            <div>
+              <Label htmlFor="profileName">Full Name</Label>
+              <Input id="profileName" defaultValue={currentUser?.name || "User"} />
+            </div>
+            <div>
+              <Label htmlFor="profileEmail">Email Address</Label>
+              <Input id="profileEmail" type="email" defaultValue={currentUser?.email || ""} readOnly />
+            </div>
+            <Button>Update Profile</Button>
           </CardContent>
         </Card>
-      ))}
-      
-      <Card className="shadow-lg">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Bell /> Notifications</CardTitle>
-          <CardDescription>Manage your notification preferences.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-           <div className="flex items-center justify-between">
-            <Label htmlFor="emailNotifications" className="flex flex-col">
-              <span>Email Notifications</span>
-              <span className="text-xs text-muted-foreground">Receive important updates via email.</span>
-            </Label>
-            <Switch
-              id="emailNotifications"
-              checked={notificationsEnabled}
-              onCheckedChange={setNotificationsEnabled}
-            />
-          </div>
-          <Separator />
-          <div className="flex items-center justify-between">
-            <Label htmlFor="lowStockAlerts" className="flex flex-col">
-              <span>Low Stock Alerts</span>
-              <span className="text-xs text-muted-foreground">Get notified when inventory items are running low.</span>
-            </Label>
-            <Switch id="lowStockAlerts" defaultChecked />
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-    </ScrollArea>
 
-    {/* Invite User Dialog */}
-    <Dialog open={isInviteUserDialogOpen} onOpenChange={setIsInviteUserDialogOpen}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>Invite New User</DialogTitle>
-          <DialogDescription>
-            Enter the details for the new user. They will receive a (simulated) invitation.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmitUserForm(onSaveUser)} className="grid gap-4 py-4">
-          <div>
-            <Label htmlFor="invite-name">Full Name</Label>
-            <Input id="invite-name" {...registerUserForm("name")} />
-            {userFormErrors.name && <p className="text-xs text-destructive mt-1">{userFormErrors.name.message}</p>}
-          </div>
-          <div>
-            <Label htmlFor="invite-email">Email</Label>
-            <Input id="invite-email" type="email" {...registerUserForm("email")} />
-            {userFormErrors.email && <p className="text-xs text-destructive mt-1">{userFormErrors.email.message}</p>}
-          </div>
-          <div>
-            <Label htmlFor="invite-role">Role</Label>
-            <Controller
-              name="role"
-              control={controlUserForm}
-              render={({ field }) => (
-                <Select onValueChange={field.onChange} value={field.value}>
-                  <SelectTrigger id="invite-role">
-                    <SelectValue placeholder="Select role" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Object.values(UserRole).map(role => (
-                      <SelectItem key={role} value={role}>{role}</SelectItem>
+        {isSuperAdmin && (
+          <Card className="shadow-lg">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2"><Users /> User Management</CardTitle>
+                <CardDescription>Manage users, roles, and statuses within your clinic.</CardDescription>
+              </div>
+              <Button onClick={handleInviteUser} size="sm" disabled={!canManageGlobalSettings}>
+                <UserPlus className="mr-2 h-4 w-4" /> Invite New User
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {managedUsers.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {managedUsers.map((user) => (
+                      <TableRow key={user.id}>
+                        <TableCell className="font-medium">{user.name}</TableCell>
+                        <TableCell>{user.email}</TableCell>
+                        <TableCell>{user.role}</TableCell>
+                        <TableCell>
+                          <Badge variant={user.status === UserStatus.Active ? "default" : "outline"}
+                                 className={user.status === UserStatus.Active ? "bg-green-500/20 text-green-700 border-green-500" : "bg-yellow-500/20 text-yellow-700 border-yellow-500"}>
+                            {user.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="ghost" size="icon" onClick={() => handleEditUser(user)} title="Edit User" disabled={!canManageGlobalSettings}>
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            onClick={() => toggleUserStatus(user.id)}
+                            title={user.status === UserStatus.Active ? "Deactivate User" : "Activate User"}
+                            className={user.status === UserStatus.Active ? "text-destructive hover:text-destructive" : "text-green-600 hover:text-green-600"}
+                            disabled={!canManageGlobalSettings}
+                          >
+                            <Trash2 className="h-4 w-4" /> 
+                          </Button>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </SelectContent>
-                </Select>
+                  </TableBody>
+                </Table>
+              ) : (
+                <p className="text-muted-foreground text-center">No users to display.</p>
               )}
-            />
-             {userFormErrors.role && <p className="text-xs text-destructive mt-1">{userFormErrors.role.message}</p>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setIsInviteUserDialogOpen(false)}>Cancel</Button>
-            <Button type="submit">Invite User</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+            </CardContent>
+          </Card>
+        )}
 
-    {/* Edit User Dialog */}
-    <Dialog open={isEditUserDialogOpen} onOpenChange={setIsEditUserDialogOpen}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>Edit User: {editingUser?.name}</DialogTitle>
-          <DialogDescription>Update the user's role and status.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmitUserForm(onSaveUser)} className="grid gap-4 py-4">
-          <div>
-            <Label htmlFor="edit-name">Full Name</Label>
-            <Input id="edit-name" {...registerUserForm("name")} />
-             {userFormErrors.name && <p className="text-xs text-destructive mt-1">{userFormErrors.name.message}</p>}
-          </div>
-          <div>
-            <Label htmlFor="edit-email">Email</Label>
-            <Input id="edit-email" type="email" {...registerUserForm("email")} readOnly />
-            {userFormErrors.email && <p className="text-xs text-destructive mt-1">{userFormErrors.email.message}</p>}
-          </div>
-          <div>
-            <Label htmlFor="edit-role">Role</Label>
-            <Controller
-              name="role"
-              control={controlUserForm}
-              render={({ field }) => (
-                <Select onValueChange={field.onChange} value={field.value}>
-                  <SelectTrigger id="edit-role">
-                    <SelectValue placeholder="Select role" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Object.values(UserRole).map(role => (
-                      <SelectItem key={role} value={role}>{role}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            />
-            {userFormErrors.role && <p className="text-xs text-destructive mt-1">{userFormErrors.role.message}</p>}
-          </div>
-           <div>
-            <Label htmlFor="edit-status">Status</Label>
-            <Controller
-              name="status"
-              control={controlUserForm}
-              render={({ field }) => (
-                <Select onValueChange={(value) => field.onChange(value as UserStatus)} value={field.value || UserStatus.Active}>
-                  <SelectTrigger id="edit-status">
-                    <SelectValue placeholder="Select status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Object.values(UserStatus).map(status => (
-                      <SelectItem key={status} value={status}>{status}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            />
-            {userFormErrors.status && <p className="text-xs text-destructive mt-1">{userFormErrors.status.message}</p>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setIsEditUserDialogOpen(false)}>Cancel</Button>
-            <Button type="submit">Save Changes</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        <Card className="shadow-lg">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><DollarSign /> Currency Settings</CardTitle>
+            <CardDescription>Choose the default currency for financial transactions.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <Label htmlFor="currency">Default Currency</Label>
+              <Select value={currency} onValueChange={setCurrency} disabled={!canManageGlobalSettings}>
+                <SelectTrigger id="currency" className="w-[200px]">
+                  <SelectValue placeholder="Select currency" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="USD">USD ($)</SelectItem>
+                  <SelectItem value="EUR">EUR (€)</SelectItem>
+                  <SelectItem value="GBP">GBP (£)</SelectItem>
+                  <SelectItem value="CAD">CAD (C$)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <p className="text-sm text-muted-foreground">Current currency: {currency}</p>
+          </CardContent>
+        </Card>
+        
+        <Card className="shadow-lg">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Palette /> Visual Styles</CardTitle>
+            <CardDescription>Customize the look and feel of the application.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="darkModeToggle">Dark Mode</Label>
+               <Switch id="darkModeToggle" disabled /> 
+               <p className="text-xs text-muted-foreground">Theme toggle coming soon.</p>
+            </div>
+          </CardContent>
+        </Card>
 
-  </div>
-  </ScrollArea>
+        {dropdownCategories.map((category) => (
+          <Card key={category.id} className="shadow-lg">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><category.icon /> {category.title}</CardTitle>
+              <CardDescription>{category.description}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <ul className="space-y-3">
+                {category.options.map((option) => (
+                  <li key={option.id} className="flex items-center justify-between p-3 border rounded-md hover:bg-muted/50">
+                    <div className="flex items-center gap-3 flex-grow">
+                      <Popover>
+                        <PopoverTrigger asChild disabled={!canManageGlobalSettings}>
+                          <Button variant="ghost" size="sm" className="p-1 h-auto" disabled={!canManageGlobalSettings}>
+                            {renderLucideIcon(option.icon, { style: { color: option.color || 'hsl(var(--foreground))' } })}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0">
+                           <Select
+                              value={option.icon || ''}
+                              onValueChange={(value) => handleOptionChange(category.id, option.id, 'icon', value as keyof typeof LucideIcons)}
+                              disabled={!canManageGlobalSettings}
+                            >
+                              <SelectTrigger className="w-[180px]">
+                                <SelectValue placeholder="Select icon" />
+                              </SelectTrigger>
+                              <SelectContent className="max-h-60 overflow-y-auto">
+                                <SelectItem value=""><em>No Icon</em></SelectItem>
+                                {lucideIconNames.map(iconName => (
+                                  <SelectItem key={iconName} value={iconName}>
+                                    <div className="flex items-center gap-2">
+                                      {renderLucideIcon(iconName)} {iconName}
+                                    </div>
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                        </PopoverContent>
+                      </Popover>
+
+                      <Input 
+                          value={option.name} 
+                          onChange={(e) => handleOptionChange(category.id, option.id, 'name', e.target.value)}
+                          className="flex-grow h-8"
+                          disabled={!canManageGlobalSettings}
+                      />
+                      
+                      <Popover>
+                          <PopoverTrigger asChild disabled={!canManageGlobalSettings}>
+                              <Button variant="outline" size="icon" className="h-8 w-8 p-0 border" style={{ backgroundColor: option.color || 'transparent' }} disabled={!canManageGlobalSettings}>
+                                  <PaletteIcon className="h-4 w-4" style={{ color: option.color ? 'white' : 'hsl(var(--foreground))'}}/>
+                              </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-0">
+                              <SketchPicker 
+                                  color={option.color || '#000000'}
+                                  onChangeComplete={(color: ColorResult) => handleOptionChange(category.id, option.id, 'color', color.hex)}
+                              />
+                          </PopoverContent>
+                      </Popover>
+
+                       <Select
+                          value={option.badgeStyle || 'default'}
+                          onValueChange={(value) => handleOptionChange(category.id, option.id, 'badgeStyle', value)}
+                          disabled={!canManageGlobalSettings}
+                        >
+                          <SelectTrigger className="w-[120px] h-8">
+                            <SelectValue placeholder="Style" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="default">Default</SelectItem>
+                            <SelectItem value="secondary">Secondary</SelectItem>
+                            <SelectItem value="outline">Outline</SelectItem>
+                            <SelectItem value="destructive">Destructive</SelectItem>
+                          </SelectContent>
+                        </Select>
+
+                    </div>
+                    {canManageGlobalSettings && (
+                      <Button variant="ghost" size="icon" onClick={() => handleDeleteOption(category.id, option.id)} className="text-destructive hover:text-destructive">
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {canManageGlobalSettings && (
+                <>
+                  <Separator />
+                  <div className="flex gap-2 mt-1 items-center">
+                    <Input
+                      id={`new-${category.id}`}
+                      placeholder={category.newItemPlaceholder}
+                      value={newOptionInputs[category.id] || ''}
+                      onChange={(e) => handleNewOptionInputChange(category.id, e.target.value)}
+                      className="flex-1"
+                    />
+                    <Button onClick={() => handleAddOption(category.id)} size="sm">
+                      <PlusCircle className="mr-2 h-4 w-4" /> Add
+                    </Button>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        ))}
+        
+        <Card className="shadow-lg">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Bell /> Notifications</CardTitle>
+            <CardDescription>Manage your notification preferences.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+             <div className="flex items-center justify-between">
+              <Label htmlFor="emailNotifications" className="flex flex-col">
+                <span>Email Notifications</span>
+                <span className="text-xs text-muted-foreground">Receive important updates via email.</span>
+              </Label>
+              <Switch
+                id="emailNotifications"
+                checked={notificationsEnabled}
+                onCheckedChange={setNotificationsEnabled}
+              />
+            </div>
+            <Separator />
+            <div className="flex items-center justify-between">
+              <Label htmlFor="lowStockAlerts" className="flex flex-col">
+                <span>Low Stock Alerts</span>
+                <span className="text-xs text-muted-foreground">Get notified when inventory items are running low.</span>
+              </Label>
+              <Switch id="lowStockAlerts" defaultChecked />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+      </ScrollArea>
+
+      {/* Invite User Dialog */}
+      <Dialog open={isInviteUserDialogOpen} onOpenChange={(isOpen) => { if (!isUserFormSubmitting) setIsInviteUserDialogOpen(isOpen); }}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Invite New User</DialogTitle>
+            <DialogDescription>
+              Enter the details for the new user. They will receive a (simulated) invitation.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmitUserForm(onSaveUser)} className="grid gap-4 py-4">
+            <div>
+              <Label htmlFor="invite-name">Full Name</Label>
+              <Input id="invite-name" {...registerUserForm("name")} />
+              {userFormErrors.name && <p className="text-xs text-destructive mt-1">{userFormErrors.name.message}</p>}
+            </div>
+            <div>
+              <Label htmlFor="invite-email">Email</Label>
+              <Input id="invite-email" type="email" {...registerUserForm("email")} />
+              {userFormErrors.email && <p className="text-xs text-destructive mt-1">{userFormErrors.email.message}</p>}
+            </div>
+            <div>
+              <Label htmlFor="invite-role">Role</Label>
+              <Controller
+                name="role"
+                control={controlUserForm}
+                defaultValue={UserRole.Receptionist}
+                render={({ field }) => (
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <SelectTrigger id="invite-role">
+                      <SelectValue placeholder="Select role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.values(UserRole).map(role => (
+                        <SelectItem key={role} value={role}>{role}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+               {userFormErrors.role && <p className="text-xs text-destructive mt-1">{userFormErrors.role.message}</p>}
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsInviteUserDialogOpen(false)} disabled={isUserFormSubmitting}>Cancel</Button>
+              <Button type="submit" disabled={isUserFormSubmitting}>
+                {isUserFormSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Inviting...</> : 'Invite User'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit User Dialog */}
+      <Dialog open={isEditUserDialogOpen} onOpenChange={(isOpen) => { if (!isUserFormSubmitting) setIsEditUserDialogOpen(isOpen); }}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Edit User: {editingUser?.name}</DialogTitle>
+            <DialogDescription>Update the user's role and status.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmitUserForm(onSaveUser)} className="grid gap-4 py-4">
+            <div>
+              <Label htmlFor="edit-name">Full Name</Label>
+              <Input id="edit-name" {...registerUserForm("name")} />
+               {userFormErrors.name && <p className="text-xs text-destructive mt-1">{userFormErrors.name.message}</p>}
+            </div>
+            <div>
+              <Label htmlFor="edit-email">Email</Label>
+              <Input id="edit-email" type="email" {...registerUserForm("email")} readOnly />
+              {userFormErrors.email && <p className="text-xs text-destructive mt-1">{userFormErrors.email.message}</p>}
+            </div>
+            <div>
+              <Label htmlFor="edit-role">Role</Label>
+              <Controller
+                name="role"
+                control={controlUserForm}
+                render={({ field }) => (
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <SelectTrigger id="edit-role">
+                      <SelectValue placeholder="Select role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.values(UserRole).map(role => (
+                        <SelectItem key={role} value={role}>{role}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              {userFormErrors.role && <p className="text-xs text-destructive mt-1">{userFormErrors.role.message}</p>}
+            </div>
+             <div>
+              <Label htmlFor="edit-status">Status</Label>
+              <Controller
+                name="status"
+                control={controlUserForm}
+                defaultValue={UserStatus.Active}
+                render={({ field }) => (
+                  <Select onValueChange={(value) => field.onChange(value as UserStatus)} value={field.value || UserStatus.Active}>
+                    <SelectTrigger id="edit-status">
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.values(UserStatus).map(status => (
+                        <SelectItem key={status} value={status}>{status}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              {userFormErrors.status && <p className="text-xs text-destructive mt-1">{userFormErrors.status.message}</p>}
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsEditUserDialogOpen(false)} disabled={isUserFormSubmitting}>Cancel</Button>
+              <Button type="submit" disabled={isUserFormSubmitting}>
+                {isUserFormSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : 'Save Changes'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

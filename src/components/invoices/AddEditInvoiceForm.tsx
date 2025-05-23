@@ -14,8 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useForm, Controller, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useEffect } from 'react';
-import { Link } from 'lucide-react'; // Import Link icon for placeholder
+import { useEffect, useState } from 'react';
+import { Link as LinkIcon, Loader2 } from 'lucide-react'; // Updated import
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 
@@ -38,18 +38,19 @@ type InvoiceFormInputs = z.infer<typeof invoiceSchema>;
 interface AddEditInvoiceFormProps {
   invoice: SupplierInvoice | null;
   providers: DropdownOptionDisplayItem[];
-  onSave: (invoiceData: SupplierInvoice) => void;
+  onSave: (invoiceData: SupplierInvoice) => Promise<void> | void;
   onCancel: () => void;
 }
 
 export default function AddEditInvoiceForm({ invoice, providers, onSave, onCancel }: AddEditInvoiceFormProps) {
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { register, handleSubmit, control, reset, formState: { errors } } = useForm<InvoiceFormInputs>({
     resolver: zodResolver(invoiceSchema),
     defaultValues: {
       invoiceNumber: invoice?.invoiceNumber || '',
       providerId: invoice?.providerId || '',
       invoiceDate: invoice ? new Date(invoice.invoiceDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-      dueDate: invoice ? new Date(invoice.dueDate).toISOString().split('T')[0] : new Date(new Date().setDate(new Date().getDate() + 30)).toISOString().split('T')[0], // Default due date 30 days from now
+      dueDate: invoice ? new Date(invoice.dueDate).toISOString().split('T')[0] : new Date(new Date().setDate(new Date().getDate() + 30)).toISOString().split('T')[0], 
       totalAmount: invoice?.totalAmount || 0,
       itemsDescription: invoice?.itemsDescription || '',
       notes: invoice?.notes || '',
@@ -83,9 +84,10 @@ export default function AddEditInvoiceForm({ invoice, providers, onSave, onCance
     }
   }, [invoice, reset]);
 
-  const onSubmit: SubmitHandler<InvoiceFormInputs> = (data) => {
+  const onSubmit: SubmitHandler<InvoiceFormInputs> = async (data) => {
+    setIsSubmitting(true);
     const processedData: SupplierInvoice = {
-      ...(invoice || { id: String(Date.now()), createdAt: new Date().toISOString(), payments: [] }), // Preserve existing or create new
+      ...(invoice || { id: String(Date.now()), createdAt: new Date().toISOString(), payments: [] }), 
       invoiceNumber: data.invoiceNumber,
       providerId: data.providerId,
       invoiceDate: new Date(data.invoiceDate).toISOString(),
@@ -94,10 +96,16 @@ export default function AddEditInvoiceForm({ invoice, providers, onSave, onCance
       itemsDescription: data.itemsDescription,
       notes: data.notes,
       status: data.status,
-      payments: invoice ? invoice.payments : [], // Preserve existing payments
+      payments: invoice ? invoice.payments : [], 
       updatedAt: new Date().toISOString(),
     };
-    onSave(processedData);
+    try {
+        await onSave(processedData);
+    } catch (error) {
+        console.error("Error saving invoice:", error);
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   return (
@@ -180,15 +188,14 @@ export default function AddEditInvoiceForm({ invoice, providers, onSave, onCance
           />
           {errors.status && <p className="text-xs text-destructive mt-1">{errors.status.message}</p>}
         </div>
-
-        {/* Placeholder for Linking Inventory Order */}
+        
         <div className="space-y-1 pt-2">
             <Label htmlFor="linkInventoryOrder">Link to Inventory Order</Label>
              <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button type="button" variant="outline" className="w-full justify-start" disabled>
-                    <Link className="mr-2 h-4 w-4" />
+                    <LinkIcon className="mr-2 h-4 w-4" />
                     Select Inventory Order...
                   </Button>
                 </TooltipTrigger>
@@ -204,10 +211,11 @@ export default function AddEditInvoiceForm({ invoice, providers, onSave, onCance
 
       </CardContent>
       <DialogFooter className="p-4 border-t">
-        <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
-        <Button type="submit">Save Invoice</Button>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>Cancel</Button>
+        <Button type="submit" disabled={isSubmitting}>
+           {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : 'Save Invoice'}
+        </Button>
       </DialogFooter>
     </form>
   );
 }
-

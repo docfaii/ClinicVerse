@@ -4,10 +4,10 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { PlusCircle, Archive, PackageSearch, AlertTriangle, Edit, Trash2, Settings2, Search, ArrowUpDown, ArrowUp, ArrowDown, ShoppingCart, Eye, CheckCircle2 } from "lucide-react";
+import { PlusCircle, Archive, PackageSearch, AlertTriangle, Edit, Trash2, Settings2, Search, ArrowUpDown, ArrowUp, ArrowDown, ShoppingCart, Eye, CheckCircle2, Loader2 } from "lucide-react";
 import Image from "next/image";
 import { useAuth } from "@/context/AuthContext";
-import { UserRole, type InventoryItem, type InventoryOrder, InventoryOrderStatus, type DropdownOptionDisplayItem, type InventoryOrderItem } from "@/types";
+import { UserRole, type InventoryItem, type InventoryOrder, InventoryOrderStatus, type DropdownOptionDisplayItem, type InventoryOrderItem, type InvoiceStatus as InvoiceStatusEnum } from "@/types";
 import { useState, useEffect, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +18,8 @@ import { initialDropdownCategories } from '@/app/settings/page';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import AddEditInventoryOrderForm from "@/components/inventory/AddEditInventoryOrderForm";
 import { useToast } from "@/hooks/use-toast";
+import { Skeleton } from "@/components/ui/skeleton";
+
 
 const ITEMS_PER_PAGE_ITEMS = 5;
 const ITEMS_PER_PAGE_ORDERS = 5;
@@ -40,9 +42,14 @@ const getInvoiceProviders = (): DropdownOptionDisplayItem[] => {
   return providersCategory ? providersCategory.options : [];
 };
 
+const getInventoryOrderStatusStyles = (status: InventoryOrderStatus): DropdownOptionDisplayItem | undefined => {
+    const statusCategory = initialDropdownCategories.find(cat => cat.id === 'inventoryOrderStatuses');
+    return statusCategory?.options.find(opt => opt.id === status);
+};
+
 interface ReceptionItemData {
-  inventoryOrderItemId: string; // Corresponds to InventoryOrderItem.id
-  inventoryItemId: string; // Corresponds to InventoryItem.id
+  inventoryOrderItemId: string; 
+  inventoryItemId: string; 
   itemName: string;
   quantityOrdered: number;
   quantityAlreadyReceived: number;
@@ -61,13 +68,11 @@ export default function InventoryPage() {
   const [mounted, setMounted] = useState(false);
   const [invoiceProviders, setInvoiceProviders] = useState<DropdownOptionDisplayItem[]>([]);
 
-  // Dialog states for Orders
   const [isAddEditOrderDialogOpen, setIsAddEditOrderDialogOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<InventoryOrder | null>(null);
   const [isViewOrderDialogOpen, setIsViewOrderDialogOpen] = useState(false);
   const [viewingOrder, setViewingOrder] = useState<InventoryOrder | null>(null);
 
-  // State for Mark as Received Dialog
   const [isMarkAsReceivedDialogOpen, setIsMarkAsReceivedDialogOpen] = useState(false);
   const [orderBeingMarkedAsReceived, setOrderBeingMarkedAsReceived] = useState<InventoryOrder | null>(null);
   const [receptionFormData, setReceptionFormData] = useState<ReceptionFormData>({
@@ -75,6 +80,7 @@ export default function InventoryPage() {
     notes: '',
     items: [],
   });
+  const [isConfirmingReception, setIsConfirmingReception] = useState(false);
 
 
   useEffect(() => {
@@ -88,6 +94,9 @@ export default function InventoryPage() {
     { id: "item3", name: "Anesthetic Solution", quantity: 15, maxStock: 50, unit: "vials", lowStockThreshold: 10, imageUrl: "https://placehold.co/80x80", imageHint: "medical vials" },
     { id: "item4", name: "Cotton Rolls", quantity: 250, maxStock: 300, unit: "packs", lowStockThreshold: 50, imageUrl: "https://placehold.co/80x80", imageHint: "dental supplies" },
     { id: "item5", name: "Composite Resin A2", quantity: 5, maxStock: 20, unit: "syringes", lowStockThreshold: 5, imageUrl: "https://placehold.co/80x80", imageHint: "dental material" },
+    { id: "item6", name: "Gauze Pads", quantity: 120, maxStock: 150, unit: "packs", lowStockThreshold: 30, imageUrl: "https://placehold.co/80x80", imageHint: "medical gauze" },
+    { id: "item7", name: "Saliva Ejectors", quantity: 180, maxStock: 250, unit: "bags", lowStockThreshold: 40, imageUrl: "https://placehold.co/80x80", imageHint: "dental tools" },
+    { id: "item8", name: "Disinfectant Wipes", quantity: 30, maxStock: 50, unit: "canisters", lowStockThreshold: 10, imageUrl: "https://placehold.co/80x80", imageHint: "cleaning supplies" },
   ]);
 
   const [inventoryOrders, setInventoryOrders] = useState<InventoryOrder[]>([
@@ -121,6 +130,17 @@ export default function InventoryPage() {
         { id: "oi5", inventoryItemId: "item5", itemName: "Composite Resin A2", quantityOrdered: 10, costPerItem: 25, quantityReceived: 0 },
       ],
       totalCost: (100*1.5) + (10*25),
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    },
+     {
+      id: "ord4", orderNumber: "PO-2024-004", supplierId: "prov3",
+      orderDate: new Date("2024-08-01").toISOString(), expectedDeliveryDate: new Date("2024-08-15").toISOString(),
+      status: InventoryOrderStatus.Ordered,
+      items: [
+        { id: "oi6", inventoryItemId: "item6", itemName: "Gauze Pads", quantityOrdered: 50, costPerItem: 2, quantityReceived: 0 },
+        { id: "oi7", inventoryItemId: "item7", itemName: "Saliva Ejectors", quantityOrdered: 30, costPerItem: 5, quantityReceived: 0 },
+      ],
+      totalCost: (50*2) + (30*5),
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     },
   ]);
@@ -277,16 +297,25 @@ export default function InventoryPage() {
     }
   };
   const handleSaveOrder = (orderData: InventoryOrder) => {
-    if (!canManageInventory) return;
-    if (editingOrder) {
-      setInventoryOrders(prev => prev.map(o => o.id === orderData.id ? orderData : o));
-      toast({ title: "Order Updated", description: `Order ${orderData.orderNumber} has been updated.`});
-    } else {
-      setInventoryOrders(prev => [orderData, ...prev]);
-      toast({ title: "Order Added", description: `New order ${orderData.orderNumber} has been added.`});
-    }
-    setIsAddEditOrderDialogOpen(false);
-    setEditingOrder(null);
+    // Simulate async operation
+    return new Promise<void>((resolve) => {
+      setTimeout(() => {
+        if (!canManageInventory) {
+          resolve();
+          return;
+        }
+        if (editingOrder) {
+          setInventoryOrders(prev => prev.map(o => o.id === orderData.id ? orderData : o));
+          toast({ title: "Order Updated", description: `Order ${orderData.orderNumber} has been updated.`});
+        } else {
+          setInventoryOrders(prev => [orderData, ...prev]);
+          toast({ title: "Order Added", description: `New order ${orderData.orderNumber} has been added.`});
+        }
+        setIsAddEditOrderDialogOpen(false);
+        setEditingOrder(null);
+        resolve();
+      }, 500);
+    });
   };
 
   const handleOpenMarkAsReceivedDialog = (order: InventoryOrder) => {
@@ -298,7 +327,7 @@ export default function InventoryPage() {
       itemName: item.itemName,
       quantityOrdered: item.quantityOrdered,
       quantityAlreadyReceived: item.quantityReceived,
-      quantityNewlyReceived: Math.max(0, item.quantityOrdered - item.quantityReceived), // Default to remaining
+      quantityNewlyReceived: Math.max(0, item.quantityOrdered - item.quantityReceived), 
     }));
     setReceptionFormData({
       receiveDate: new Date().toISOString().split('T')[0],
@@ -310,7 +339,7 @@ export default function InventoryPage() {
 
   const handleReceptionItemChange = (inventoryOrderItemId: string, newlyReceivedQtyStr: string) => {
     const newlyReceivedQty = parseInt(newlyReceivedQtyStr, 10);
-    if (isNaN(newlyReceivedQty)) return; // Or handle error
+    if (isNaN(newlyReceivedQty)) return; 
 
     setReceptionFormData(prev => ({
       ...prev,
@@ -322,20 +351,22 @@ export default function InventoryPage() {
     }));
   };
 
-  const handleConfirmReception = () => {
+  const handleConfirmReception = async () => {
     if (!orderBeingMarkedAsReceived || !canManageInventory) return;
+    setIsConfirmingReception(true);
 
     let allItemsFullyReceived = true;
     let anyItemReceivedInThisBatch = false;
 
-    // Client-side validation before proceeding
     for (const receptionItem of receptionFormData.items) {
       if (receptionItem.quantityNewlyReceived < 0) {
         toast({ title: "Validation Error", description: `Newly received quantity for ${receptionItem.itemName} cannot be negative.`, variant: "destructive" });
+        setIsConfirmingReception(false);
         return;
       }
       if (receptionItem.quantityAlreadyReceived + receptionItem.quantityNewlyReceived > receptionItem.quantityOrdered) {
         toast({ title: "Validation Error", description: `Total received quantity for ${receptionItem.itemName} cannot exceed quantity ordered.`, variant: "destructive" });
+        setIsConfirmingReception(false);
         return;
       }
       if (receptionItem.quantityNewlyReceived > 0) {
@@ -345,11 +376,12 @@ export default function InventoryPage() {
 
     if (!anyItemReceivedInThisBatch && receptionFormData.items.length > 0) {
         toast({ title: "No Items Received", description: "Please enter quantities for items being received.", variant: "destructive" });
-        // Optionally keep the dialog open, or close if preferred
-        // setIsMarkAsReceivedDialogOpen(false);
-        // setOrderBeingMarkedAsReceived(null);
+        setIsConfirmingReception(false);
         return;
     }
+    
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 700));
 
 
     const updatedInventoryItems = [...inventoryItems];
@@ -359,8 +391,6 @@ export default function InventoryPage() {
 
       if (receptionDetail && receptionDetail.quantityNewlyReceived > 0) {
         newQuantityReceived += receptionDetail.quantityNewlyReceived;
-
-        // Update main inventory item stock
         const mainItemIndex = updatedInventoryItems.findIndex(invItem => invItem.id === orderItem.inventoryItemId);
         if (mainItemIndex !== -1) {
           updatedInventoryItems[mainItemIndex] = {
@@ -392,42 +422,87 @@ export default function InventoryPage() {
     toast({ title: "Order Reception Confirmed", description: `Order ${updatedOrder.orderNumber} status updated to ${newOrderStatus}. Stock levels adjusted.` });
     setIsMarkAsReceivedDialogOpen(false);
     setOrderBeingMarkedAsReceived(null);
+    setIsConfirmingReception(false);
   };
 
 
-  const getOrderStatusBadgeVariant = (status: InventoryOrderStatus) => {
-    switch (status) {
-      case InventoryOrderStatus.Received: return 'bg-green-500/20 text-green-700 border-green-500';
-      case InventoryOrderStatus.Ordered: return 'bg-blue-500/20 text-blue-700 border-blue-500';
-      case InventoryOrderStatus.PartiallyReceived: return 'bg-yellow-500/20 text-yellow-700 border-yellow-500';
-      case InventoryOrderStatus.Cancelled: return 'bg-red-500/20 text-red-700 border-red-500';
-      case InventoryOrderStatus.Draft: return 'bg-gray-500/20 text-gray-700 border-gray-500';
-      default: return 'border-primary text-primary';
-    }
+  const getOrderStatusBadgeProps = (status: InventoryOrderStatus): { variant: BadgeProps['variant'], className: string, style?: React.CSSProperties } => {
+    const styleInfo = getInventoryOrderStatusStyles(status);
+    return {
+        variant: styleInfo?.badgeStyle || 'outline',
+        className: `
+            ${styleInfo?.color && styleInfo?.badgeStyle === 'default' ? '' : ''}
+            ${styleInfo?.color && styleInfo?.badgeStyle === 'secondary' ? '' : ''}
+            ${styleInfo?.color && styleInfo?.badgeStyle === 'destructive' ? '' : ''}
+            ${styleInfo?.color && styleInfo?.badgeStyle === 'outline' ? 'border-current' : ''}
+        `,
+        style: { 
+            color: styleInfo?.color ? (styleInfo.badgeStyle === 'outline' || !styleInfo.badgeStyle ? styleInfo.color : undefined) : undefined,
+            backgroundColor: styleInfo?.color && styleInfo.badgeStyle !== 'outline' ? `${styleInfo.color}20` : undefined, // Add alpha for background
+            borderColor: styleInfo?.color ? styleInfo.color : undefined,
+        }
+    };
   };
+  interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
+    variant?: "default" | "secondary" | "destructive" | "outline" | null | undefined;
+  }
 
 
   if (!mounted) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="flex items-center justify-between">
-          <div className="h-8 bg-muted rounded w-1/3"></div>
-          {canManageInventory && <div className="h-10 bg-primary rounded w-36"></div>}
-        </div>
-         <div className="grid gap-4 md:grid-cols-2">
-            <Card className="shadow-md"><CardHeader><div className="h-4 bg-muted rounded w-1/2"></div></CardHeader><CardContent><div className="h-8 bg-muted rounded w-1/3"></div></CardContent></Card>
-            <Card className="shadow-md"><CardHeader><div className="h-4 bg-muted rounded w-1/2"></div></CardHeader><CardContent><div className="h-8 bg-muted rounded w-1/3"></div></CardContent></Card>
-        </div>
-        <div className="h-10 bg-muted rounded w-full md:w-1/3 mb-4"></div>
-        <Card><CardHeader><div className="h-6 bg-muted rounded w-1/4"></div></CardHeader><CardContent><div className="h-60 bg-muted rounded"></div></CardContent></Card>
-        <Card className="mt-8"><CardHeader><div className="h-6 bg-muted rounded w-1/4"></div></CardHeader><CardContent><div className="h-40 bg-muted rounded"></div></CardContent></Card>
+      <div className="space-y-8">
+        {/* Items Section Skeleton */}
+        <section className="animate-pulse">
+            <div className="flex items-center justify-between mb-6">
+                <div className="h-8 bg-muted rounded w-1/3"></div>
+                {canManageInventory && <div className="h-10 bg-primary rounded w-36"></div>}
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 mb-6">
+                <Card className="shadow-md"><CardHeader><div className="h-4 bg-muted rounded w-1/2"></div></CardHeader><CardContent><div className="h-8 bg-muted rounded w-1/3"></div></CardContent></Card>
+                <Card className="shadow-md"><CardHeader><div className="h-4 bg-muted rounded w-1/2"></div></CardHeader><CardContent><div className="h-8 bg-muted rounded w-1/3"></div></CardContent></Card>
+            </div>
+            <div className="h-10 bg-muted rounded w-full md:w-1/3 mb-4"></div> {/* Search */}
+            <div className="space-y-2"> {/* Table Skeleton */}
+                <div className="flex justify-between py-2"> {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-6 w-1/6" />)} <Skeleton className="h-6 w-[100px]" /></div>
+                {[...Array(ITEMS_PER_PAGE_ITEMS)].map((_, i) => (
+                    <div key={i} className="flex items-center space-x-4 p-4 border-b">
+                        <Skeleton className="h-12 w-12 rounded-md" /> {/* Image */}
+                        {[...Array(5)].map((_, j) => <Skeleton key={j} className="h-4 flex-1" />)}
+                        <div className="flex gap-1 w-[100px] justify-end"><Skeleton className="h-8 w-8" /><Skeleton className="h-8 w-8" /><Skeleton className="h-8 w-8" /></div>
+                    </div>
+                ))}
+            </div>
+            <div className="flex items-center justify-between mt-4"><Skeleton className="h-4 w-1/4" /><div className="flex gap-2"><Skeleton className="h-9 w-20" /><Skeleton className="h-9 w-20" /></div></div>
+        </section>
+
+        {/* Orders Section Skeleton */}
+        <section className="mt-12 animate-pulse">
+            <Card className="shadow-lg">
+                <CardHeader className="flex flex-col md:flex-row items-center justify-between gap-4">
+                    <div><Skeleton className="h-6 w-48 mb-1" /><Skeleton className="h-4 w-64" /></div>
+                    <div className="flex items-center gap-2 w-full md:w-auto"><Skeleton className="h-5 w-5" /><Skeleton className="h-10 w-52" /></div>
+                    {canManageInventory && <Skeleton className="h-10 w-36" />}
+                </CardHeader>
+                <CardContent>
+                    <div className="space-y-2"> {/* Table Skeleton */}
+                        <div className="flex justify-between py-2"> {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-6 w-1/6" />)} <Skeleton className="h-6 w-[120px]" /></div>
+                        {[...Array(ITEMS_PER_PAGE_ORDERS)].map((_, i) => (
+                            <div key={i} className="flex items-center space-x-4 p-4 border-b">
+                                {[...Array(6)].map((_, j) => <Skeleton key={j} className="h-4 flex-1" />)}
+                                <div className="flex gap-1 w-[120px] justify-end"><Skeleton className="h-8 w-8" /><Skeleton className="h-8 w-8" /><Skeleton className="h-8 w-8" /><Skeleton className="h-8 w-8" /></div>
+                            </div>
+                        ))}
+                    </div>
+                </CardContent>
+            </Card>
+            <div className="flex items-center justify-between mt-4"><Skeleton className="h-4 w-1/4" /><div className="flex gap-2"><Skeleton className="h-9 w-20" /><Skeleton className="h-9 w-20" /></div></div>
+        </section>
       </div>
     );
   }
 
   return (
     <div className="space-y-8">
-      {/* Inventory Items Section */}
       <section>
         <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
           <h1 className="text-3xl font-bold tracking-tight">Inventory Management</h1>
@@ -495,7 +570,7 @@ export default function InventoryPage() {
                 </TableHeader>
                 <TableBody>
                   {paginatedItems.map((item) => {
-                    const stockPercentage = (item.quantity / item.maxStock) * 100;
+                    const stockPercentage = item.maxStock > 0 ? (item.quantity / item.maxStock) * 100 : 0;
                     const isLowStock = item.quantity < item.lowStockThreshold;
                     return (
                       <TableRow key={item.id} className="hover:bg-muted/50">
@@ -581,9 +656,8 @@ export default function InventoryPage() {
           </div>
         )}
         {paginatedItems.length > 0 && totalPagesItems > 1 && <p className="text-xs text-muted-foreground text-center mt-2">Page {currentPageItems} of {totalPagesItems}</p>}
-      </section> {/* End Inventory Items Section */}
+      </section>
 
-      {/* Inventory Orders Section */}
       <section className="mt-12">
         <Card className="shadow-lg">
           <CardHeader className="flex flex-col md:flex-row items-center justify-between gap-4">
@@ -625,6 +699,7 @@ export default function InventoryPage() {
                   {paginatedOrders.map((order) => {
                     const originalOrder = inventoryOrders.find(o => o.id === order.id)!;
                     const canMarkReceived = canManageInventory && (originalOrder.status === InventoryOrderStatus.Ordered || originalOrder.status === InventoryOrderStatus.PartiallyReceived);
+                    const badgeProps = getOrderStatusBadgeProps(order.status);
                     return (
                     <TableRow key={order.id} className="hover:bg-muted/50">
                       <TableCell className="font-medium">{order.orderNumber}</TableCell>
@@ -632,7 +707,7 @@ export default function InventoryPage() {
                       <TableCell>{new Date(order.orderDate).toLocaleDateString()}</TableCell>
                       <TableCell>{order.expectedDeliveryDate ? new Date(order.expectedDeliveryDate).toLocaleDateString() : 'N/A'}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className={getOrderStatusBadgeVariant(order.status)}>
+                        <Badge variant={badgeProps.variant} className={badgeProps.className} style={badgeProps.style}>
                           {order.status}
                         </Badge>
                       </TableCell>
@@ -701,10 +776,9 @@ export default function InventoryPage() {
         {paginatedOrders.length > 0 && totalPagesOrders > 1 && <p className="text-xs text-muted-foreground text-center mt-2">Page {currentPageOrders} of {totalPagesOrders}</p>}
       </section>
 
-      {/* Add/Edit Inventory Order Dialog */}
       <Dialog open={isAddEditOrderDialogOpen} onOpenChange={(isOpen) => {
+        if (!isAddEditOrderDialogOpen) setEditingOrder(null);
         setIsAddEditOrderDialogOpen(isOpen);
-        if (!isOpen) setEditingOrder(null);
       }}>
         <DialogContent className="sm:max-w-[700px] md:max-w-[800px] lg:max-w-[900px]">
           <DialogHeader>
@@ -726,7 +800,6 @@ export default function InventoryPage() {
         </DialogContent>
       </Dialog>
 
-      {/* View Order Details Dialog */}
       <Dialog open={isViewOrderDialogOpen} onOpenChange={(isOpen) => {
           setIsViewOrderDialogOpen(isOpen);
           if (!isOpen) setViewingOrder(null);
@@ -756,7 +829,11 @@ export default function InventoryPage() {
               </div>
               <div>
                 <Label className="font-semibold">Status:</Label>
-                <p><Badge variant="outline" className={getOrderStatusBadgeVariant(viewingOrder.status)}>{viewingOrder.status}</Badge></p>
+                 <p><Badge 
+                    variant={getOrderStatusBadgeProps(viewingOrder.status).variant} 
+                    className={getOrderStatusBadgeProps(viewingOrder.status).className} 
+                    style={getOrderStatusBadgeProps(viewingOrder.status).style}
+                  >{viewingOrder.status}</Badge></p>
               </div>
 
               <div className="space-y-2">
@@ -807,7 +884,6 @@ export default function InventoryPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Mark Order as Received Dialog */}
       <Dialog open={isMarkAsReceivedDialogOpen} onOpenChange={(isOpen) => {
         if (!isOpen) {
           setOrderBeingMarkedAsReceived(null);
@@ -876,8 +952,10 @@ export default function InventoryPage() {
             </div>
           )}
           <DialogFooter className="pt-4 border-t">
-            <Button variant="outline" onClick={() => setIsMarkAsReceivedDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleConfirmReception} disabled={!orderBeingMarkedAsReceived}>Confirm Reception</Button>
+            <Button variant="outline" onClick={() => setIsMarkAsReceivedDialogOpen(false)} disabled={isConfirmingReception}>Cancel</Button>
+            <Button onClick={handleConfirmReception} disabled={!orderBeingMarkedAsReceived || isConfirmingReception}>
+              {isConfirmingReception ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Confirming...</> : 'Confirm Reception'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -885,5 +963,3 @@ export default function InventoryPage() {
     </div>
   );
 }
-
-    

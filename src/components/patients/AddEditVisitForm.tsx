@@ -4,7 +4,7 @@
 import type { PatientVisit } from '@/types';
 import { VisitStatus, PaymentMode, LabWorkStatus } from '@/types';
 import { Button } from '@/components/ui/button';
-import { DialogFooter } from '@/components/ui/dialog'; // Corrected import
+import { DialogFooter } from '@/components/ui/dialog'; 
 import { CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,7 +14,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useForm, Controller, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 
 const visitSchema = z.object({
   patientName: z.string().min(2, { message: 'Patient name must be at least 2 characters.' }),
@@ -47,11 +48,12 @@ type VisitFormInputs = z.infer<typeof visitSchema>;
 
 interface AddEditVisitFormProps {
   visit: PatientVisit | null;
-  onSave: (visitData: PatientVisit) => void;
+  onSave: (visitData: PatientVisit) => Promise<void> | void; // Can be async
   onCancel: () => void;
 }
 
 export default function AddEditVisitForm({ visit, onSave, onCancel }: AddEditVisitFormProps) {
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { register, handleSubmit, control, watch, reset, formState: { errors } } = useForm<VisitFormInputs>({
     resolver: zodResolver(visitSchema),
     defaultValues: {
@@ -100,11 +102,12 @@ export default function AddEditVisitForm({ visit, onSave, onCancel }: AddEditVis
 
   const followUpSelected = watch('followUpRequired');
 
-  const onSubmit: SubmitHandler<VisitFormInputs> = (data) => {
+  const onSubmit: SubmitHandler<VisitFormInputs> = async (data) => {
+    setIsSubmitting(true);
     const treatmentsPerformed = data.treatmentsPerformedStr.split(',').map(t => t.trim()).filter(t => t.length > 0);
     
     const processedData: PatientVisit = {
-      ...(visit || { id: String(Date.now()), createdAt: new Date().toISOString(), paymentDetails: [], labWorkItems: [] }), // preserve existing id and createdAt or create new
+      ...(visit || { id: String(Date.now()), createdAt: new Date().toISOString(), paymentDetails: [], labWorkItems: [] }), 
       patientName: data.patientName,
       patientId: data.patientId,
       date: new Date(data.date).toISOString(),
@@ -112,8 +115,6 @@ export default function AddEditVisitForm({ visit, onSave, onCancel }: AddEditVis
       treatmentsPerformed,
       clinicianNotes: data.clinicianNotes,
       totalBillAmount: data.totalBillAmount,
-      // For existing visits, preserve paymentDetails and labWorkItems
-      // For new visits, these will be empty arrays as initialized above
       paymentDetails: visit ? visit.paymentDetails : [], 
       labWorkItems: visit ? visit.labWorkItems : [],
       status: data.status,
@@ -121,7 +122,14 @@ export default function AddEditVisitForm({ visit, onSave, onCancel }: AddEditVis
       nextAppointmentDate: data.followUpRequired && data.nextAppointmentDate ? new Date(data.nextAppointmentDate).toISOString() : undefined,
       updatedAt: new Date().toISOString(),
     };
-    onSave(processedData);
+    try {
+      await onSave(processedData);
+    } catch (error) {
+        console.error("Error saving visit:", error);
+        // Optionally show a toast message here for the error
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   return (
@@ -203,11 +211,11 @@ export default function AddEditVisitForm({ visit, onSave, onCancel }: AddEditVis
         )}
       </CardContent>
       <DialogFooter className="p-4 border-t">
-        <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
-        <Button type="submit">Save Visit</Button>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>Cancel</Button>
+        <Button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : 'Save Visit'}
+        </Button>
       </DialogFooter>
     </form>
   );
 }
-
-    

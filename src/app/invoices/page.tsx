@@ -8,13 +8,15 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { PlusCircle, FileText as InvoiceIcon, Edit, Trash2, ReceiptEuro, Search, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
-import type { SupplierInvoice, SupplierInvoicePayment, DropdownOptionDisplayItem } from "@/types";
+import { PlusCircle, FileText as InvoiceIcon, Edit, Trash2, ReceiptEuro, Search, ArrowUpDown, ArrowUp, ArrowDown, Loader2 } from "lucide-react";
+import type { SupplierInvoice, SupplierInvoicePayment, DropdownOptionDisplayItem, InvoiceStatus as InvoiceStatusEnum } from "@/types";
 import { InvoiceStatus, SupplierPaymentMode } from "@/types";
 import AddEditInvoiceForm from "@/components/invoices/AddEditInvoiceForm";
 import AddInvoicePaymentForm, { type InvoicePaymentFormInputs } from "@/components/invoices/AddInvoicePaymentForm";
 import { useToast } from '@/hooks/use-toast';
 import { initialDropdownCategories } from '@/app/settings/page'; 
+import { Skeleton } from '@/components/ui/skeleton';
+
 
 const ITEMS_PER_PAGE = 5;
 
@@ -23,19 +25,22 @@ const getInvoiceProviders = (): DropdownOptionDisplayItem[] => {
   return providersCategory ? providersCategory.options : [];
 };
 
-// Helper to calculate balance
+const getInvoiceStatusStyles = (status: InvoiceStatusEnum): DropdownOptionDisplayItem | undefined => {
+    const statusCategory = initialDropdownCategories.find(cat => cat.id === 'invoiceStatuses');
+    return statusCategory?.options.find(opt => opt.id === status);
+};
+
 const calculateBalance = (invoice: SupplierInvoice): number => {
   const totalPaid = invoice.payments.reduce((sum, payment) => sum + payment.amountPaid, 0);
   return invoice.totalAmount - totalPaid;
 };
 
-// Helper to update invoice status based on payments
 const updateInvoiceStatus = (invoice: SupplierInvoice): InvoiceStatus => {
   const balance = calculateBalance(invoice);
   if (balance <= 0 && invoice.totalAmount > 0) return InvoiceStatus.Paid;
   if (balance < invoice.totalAmount && balance > 0) return InvoiceStatus.PartiallyPaid;
   if (balance === invoice.totalAmount && new Date(invoice.dueDate) < new Date() && invoice.status !== InvoiceStatus.Draft && invoice.status !== InvoiceStatus.Cancelled) return InvoiceStatus.Overdue;
-  return invoice.status; // Keep original status if none of the above apply (e.g. Draft, Pending, Cancelled)
+  return invoice.status; 
 };
 
 type SortableInvoiceKeys = keyof SupplierInvoice | 'providerName' | 'balance';
@@ -98,7 +103,7 @@ export default function InvoicesPage() {
       invoiceNumber: "INV-2024-003",
       providerId: "prov3", 
       invoiceDate: new Date("2024-06-01").toISOString(),
-      dueDate: new Date("2024-06-30").toISOString(), // Overdue
+      dueDate: new Date("2024-06-30").toISOString(), 
       totalAmount: 300,
       itemsDescription: "Marketing services.",
       status: InvoiceStatus.Overdue,
@@ -209,22 +214,29 @@ export default function InvoicesPage() {
   };
   
   const handleSaveInvoice = (invoiceData: SupplierInvoice) => {
-    if (editingInvoice) {
-      setInvoices(prev => prev.map(inv => (inv.id === invoiceData.id ? { ...invoiceData, updatedAt: new Date().toISOString(), status: updateInvoiceStatus(invoiceData) } : inv)));
-      toast({ title: "Invoice Updated", description: `Invoice ${invoiceData.invoiceNumber} has been updated.`});
-    } else {
-      const newInvoiceWithId: SupplierInvoice = {
-        ...invoiceData,
-        id: `inv-${Date.now()}`, 
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        payments: invoiceData.payments || [], 
-        status: updateInvoiceStatus(invoiceData),
-      };
-      setInvoices(prev => [newInvoiceWithId, ...prev]);
-      toast({ title: "Invoice Added", description: `New invoice ${invoiceData.invoiceNumber} has been added.`});
-    }
-    setEditingInvoice(null);
+    // Simulate async operation
+    return new Promise<void>((resolve) => {
+        setTimeout(() => {
+            if (editingInvoice) {
+                setInvoices(prev => prev.map(inv => (inv.id === invoiceData.id ? { ...invoiceData, updatedAt: new Date().toISOString(), status: updateInvoiceStatus(invoiceData) } : inv)));
+                toast({ title: "Invoice Updated", description: `Invoice ${invoiceData.invoiceNumber} has been updated.`});
+            } else {
+                const newInvoiceWithId: SupplierInvoice = {
+                    ...invoiceData,
+                    id: `inv-${Date.now()}`, 
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString(),
+                    payments: invoiceData.payments || [], 
+                    status: updateInvoiceStatus(invoiceData),
+                };
+                setInvoices(prev => [newInvoiceWithId, ...prev]);
+                toast({ title: "Invoice Added", description: `New invoice ${invoiceData.invoiceNumber} has been added.`});
+            }
+            setEditingInvoice(null);
+            setIsAddEditInvoiceDialogOpen(false);
+            resolve();
+        }, 500);
+    });
   };
 
   const handleOpenManagePayments = (invoice: SupplierInvoice) => {
@@ -233,39 +245,48 @@ export default function InvoicesPage() {
   };
 
   const handleAddPayment = (paymentData: InvoicePaymentFormInputs) => {
-    if (!currentInvoiceForPayments) return;
-
-    const newPayment: SupplierInvoicePayment = {
-      id: `pay-${Date.now()}`,
-      ...paymentData,
-      paymentDate: new Date(paymentData.paymentDate).toISOString(),
-    };
-
-    setInvoices(prevInvoices => 
-      prevInvoices.map(inv => {
-        if (inv.id === currentInvoiceForPayments.id) {
-          const updatedInvoice = {
-            ...inv,
-            payments: [...inv.payments, newPayment],
-            updatedAt: new Date().toISOString(),
-          };
-          return { ...updatedInvoice, status: updateInvoiceStatus(updatedInvoice) };
+     // Simulate async operation
+    return new Promise<void>((resolve) => {
+      setTimeout(() => {
+        if (!currentInvoiceForPayments) {
+          resolve();
+          return;
         }
-        return inv;
-      })
-    );
-    
-    setCurrentInvoiceForPayments(prev => {
-        if (!prev) return null;
-        const updatedInvoice = {
-            ...prev,
-            payments: [...prev.payments, newPayment],
-        };
-        return { ...updatedInvoice, status: updateInvoiceStatus(updatedInvoice) };
-    });
 
-    toast({ title: "Payment Added", description: `Payment of $${paymentData.amountPaid.toFixed(2)} recorded for invoice ${currentInvoiceForPayments.invoiceNumber}.` });
-    setIsAddPaymentDialogOpen(false); 
+        const newPayment: SupplierInvoicePayment = {
+          id: `pay-${Date.now()}`,
+          ...paymentData,
+          paymentDate: new Date(paymentData.paymentDate).toISOString(),
+        };
+
+        setInvoices(prevInvoices => 
+          prevInvoices.map(inv => {
+            if (inv.id === currentInvoiceForPayments.id) {
+              const updatedInvoice = {
+                ...inv,
+                payments: [...inv.payments, newPayment],
+                updatedAt: new Date().toISOString(),
+              };
+              return { ...updatedInvoice, status: updateInvoiceStatus(updatedInvoice) };
+            }
+            return inv;
+          })
+        );
+        
+        setCurrentInvoiceForPayments(prev => {
+            if (!prev) return null;
+            const updatedInvoice = {
+                ...prev,
+                payments: [...prev.payments, newPayment],
+            };
+            return { ...updatedInvoice, status: updateInvoiceStatus(updatedInvoice) };
+        });
+
+        toast({ title: "Payment Added", description: `Payment of $${paymentData.amountPaid.toFixed(2)} recorded for invoice ${currentInvoiceForPayments.invoiceNumber}.` });
+        setIsAddPaymentDialogOpen(false); 
+        resolve();
+      }, 500);
+    });
   };
 
   const handleSort = (key: SortableInvoiceKeys) => {
@@ -296,36 +317,64 @@ export default function InvoicesPage() {
     </TableHead>
   );
 
-
   if (!mounted) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="flex items-center justify-between">
+      <div className="space-y-6">
+        <div className="flex items-center justify-between animate-pulse">
           <div className="h-8 bg-muted rounded w-1/3"></div>
           <div className="h-10 bg-primary rounded w-36"></div>
         </div>
-        <div className="h-10 bg-muted rounded w-full md:w-1/3"></div>
-        <Card>
-          <CardHeader><div className="h-6 bg-muted rounded w-1/4"></div></CardHeader>
-          <CardContent><div className="h-40 bg-muted rounded"></div></CardContent>
-        </Card>
+        <div className="h-10 bg-muted rounded w-full md:w-1/3 animate-pulse"></div> {/* Search */}
+        
+        {/* Skeleton Table */}
+        <div className="space-y-2 animate-pulse">
+            <div className="flex justify-between py-2"> {/* Header row */}
+                {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-6 w-1/6" />)}
+                 <Skeleton className="h-6 w-[80px]" /> {/* Actions */}
+            </div>
+            {[...Array(ITEMS_PER_PAGE)].map((_, i) => (
+                <div key={i} className="flex items-center space-x-4 p-4 border-b">
+                    {[...Array(6)].map((_, j) => <Skeleton key={j} className="h-4 w-1/6" />)}
+                    <div className="flex gap-1 w-[80px] justify-end">
+                        <Skeleton className="h-8 w-8 rounded-md" />
+                        <Skeleton className="h-8 w-8 rounded-md" />
+                        <Skeleton className="h-8 w-8 rounded-md" />
+                    </div>
+                </div>
+            ))}
+        </div>
+         <div className="flex items-center justify-between mt-4 animate-pulse">
+            <Skeleton className="h-4 w-1/4" />
+            <div className="flex gap-2">
+                <Skeleton className="h-9 w-20" />
+                <Skeleton className="h-9 w-20" />
+            </div>
+        </div>
       </div>
     );
   }
 
-  const getStatusBadgeVariant = (status: InvoiceStatus) => {
-    switch (status) {
-      case InvoiceStatus.Paid: return 'bg-green-500/20 text-green-700 border-green-500';
-      case InvoiceStatus.PartiallyPaid: return 'bg-yellow-500/20 text-yellow-700 border-yellow-500';
-      case InvoiceStatus.Overdue: return 'bg-red-500/20 text-red-700 border-red-500';
-      case InvoiceStatus.Pending:
-      case InvoiceStatus.Draft: 
-        return 'bg-blue-500/20 text-blue-700 border-blue-500';
-      case InvoiceStatus.Cancelled: return 'bg-gray-500/20 text-gray-700 border-gray-500';
-      default: return 'border-primary text-primary';
-    }
-  };
+  const getStatusBadgeProps = (status: InvoiceStatusEnum): { variant: BadgeProps['variant'], className: string, style?: React.CSSProperties } => {
+    const styleInfo = getInvoiceStatusStyles(status);
+    return {
+        variant: styleInfo?.badgeStyle || 'outline',
+        className: `
+            ${styleInfo?.color && styleInfo?.badgeStyle === 'default' ? '' : ''}
+            ${styleInfo?.color && styleInfo?.badgeStyle === 'secondary' ? '' : ''}
+            ${styleInfo?.color && styleInfo?.badgeStyle === 'destructive' ? '' : ''}
+            ${styleInfo?.color && styleInfo?.badgeStyle === 'outline' ? 'border-current' : ''}
+        `,
+        style: { 
+            color: styleInfo?.color ? (styleInfo.badgeStyle === 'outline' || !styleInfo.badgeStyle ? styleInfo.color : undefined) : undefined,
+            backgroundColor: styleInfo?.color && styleInfo.badgeStyle !== 'outline' ? `${styleInfo.color}20` : undefined, // Add alpha for background
+            borderColor: styleInfo?.color ? styleInfo.color : undefined,
+        }
+    };
+};
 
+  interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
+    variant?: "default" | "secondary" | "destructive" | "outline" | null | undefined;
+  }
 
   return (
     <div className="space-y-6">
@@ -368,7 +417,9 @@ export default function InvoicesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {paginatedInvoices.map((invoice) => (
+                {paginatedInvoices.map((invoice) => {
+                  const badgeProps = getStatusBadgeProps(invoice.status);
+                  return (
                   <TableRow key={invoice.id} className="hover:bg-muted/50">
                     <TableCell className="font-medium">{invoice.invoiceNumber}</TableCell>
                     <TableCell>{invoice.providerName}</TableCell>
@@ -377,7 +428,7 @@ export default function InvoicesPage() {
                     <TableCell className="text-right">${invoice.totalAmount.toFixed(2)}</TableCell>
                     <TableCell className="text-right font-semibold">${(invoice.balance ?? calculateBalance(invoice)).toFixed(2)}</TableCell>
                     <TableCell>
-                      <Badge variant="outline" className={getStatusBadgeVariant(invoice.status)}>
+                      <Badge variant={badgeProps.variant} className={badgeProps.className} style={badgeProps.style}>
                         {invoice.status}
                       </Badge>
                     </TableCell>
@@ -393,7 +444,7 @@ export default function InvoicesPage() {
                       </Button>
                     </TableCell>
                   </TableRow>
-                ))}
+                )})}
               </TableBody>
             </Table>
           </CardContent>
@@ -441,10 +492,9 @@ export default function InvoicesPage() {
        {paginatedInvoices.length > 0 && totalPages > 1 && <p className="text-xs text-muted-foreground text-center mt-2">Page {currentPage} of {totalPages}</p>}
 
 
-      {/* Add/Edit Invoice Dialog */}
       <Dialog open={isAddEditInvoiceDialogOpen} onOpenChange={(isOpen) => {
+        if (!isAddEditInvoiceDialogOpen) setEditingInvoice(null);
         setIsAddEditInvoiceDialogOpen(isOpen);
-        if (!isOpen) setEditingInvoice(null); 
       }}>
         <DialogContent className="sm:max-w-[600px]"> 
           <DialogHeader>
@@ -456,10 +506,7 @@ export default function InvoicesPage() {
           <AddEditInvoiceForm 
             invoice={editingInvoice}
             providers={invoiceProviders}
-            onSave={(data) => {
-              handleSaveInvoice(data);
-              setIsAddEditInvoiceDialogOpen(false);
-            }} 
+            onSave={handleSaveInvoice} 
             onCancel={() => {
               setIsAddEditInvoiceDialogOpen(false);
               setEditingInvoice(null);
@@ -468,7 +515,6 @@ export default function InvoicesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Manage Payments Dialog */}
       <Dialog open={isManagePaymentsDialogOpen} onOpenChange={(isOpen) => {
         setIsManagePaymentsDialogOpen(isOpen);
         if (!isOpen) setCurrentInvoiceForPayments(null);
@@ -493,7 +539,6 @@ export default function InvoicesPage() {
                       {payment.referenceNumber && <p className="text-xs text-muted-foreground">Ref: {payment.referenceNumber}</p>}
                       {payment.notes && <p className="text-xs italic text-muted-foreground">Notes: {payment.notes}</p>}
                     </div>
-                    {/* Add delete payment button here if needed in future */}
                   </li>
                 ))}
               </ul>
@@ -510,7 +555,6 @@ export default function InvoicesPage() {
         </DialogContent>
       </Dialog>
 
-       {/* Add Payment Dialog (nested) */}
       <Dialog open={isAddPaymentDialogOpen} onOpenChange={setIsAddPaymentDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
@@ -530,4 +574,3 @@ export default function InvoicesPage() {
     </div>
   );
 }
-

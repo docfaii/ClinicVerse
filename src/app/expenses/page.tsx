@@ -10,7 +10,8 @@ import { PlusCircle, CreditCard, TrendingUp, TrendingDown, Edit, Trash2, Search,
 import ExpensesByCategoryChart from "@/components/expenses/ExpensesByCategoryChart";
 import { useAuth } from "@/context/AuthContext";
 import { UserRole } from "@/types";
-import Image from "next/image"; // Keep for potential future use if table rows have images
+import Image from "next/image"; 
+import { Skeleton } from "@/components/ui/skeleton";
 
 const ITEMS_PER_PAGE = 5;
 
@@ -18,7 +19,7 @@ interface Expense {
   id: string;
   item: string;
   amount: number;
-  date: string; // ISO string format
+  date: string; 
   category: string;
 }
 
@@ -49,7 +50,7 @@ export default function ExpensesPage() {
   const [currentPage, setCurrentPage] = useState(1);
 
   const totalExpensesThisMonth = expenses.reduce((sum, exp) => sum + exp.amount, 0);
-  const budget = 5000; // Placeholder budget
+  const budget = 5000; 
   const budgetRemaining = budget - totalExpensesThisMonth;
 
   const canManageExpenses = user && [UserRole.Admin, UserRole.Manager].includes(user.role);
@@ -121,31 +122,52 @@ export default function ExpensesPage() {
     </TableHead>
   );
 
-  // Placeholder for Add/Edit Expense Dialog Logic
   const handleAddExpense = () => alert("Add New Expense dialog to be implemented.");
   const handleEditExpense = (expense: Expense) => alert(`Edit Expense dialog for ${expense.item} to be implemented.`);
   const handleDeleteExpense = (expenseId: string) => {
     if(confirm("Are you sure you want to delete this expense?")) {
       setExpenses(prev => prev.filter(exp => exp.id !== expenseId));
-      // Add toast notification here
     }
   };
 
 
   if (!mounted) {
      return (
-      <div className="space-y-6 animate-pulse">
-        <div className="flex items-center justify-between">
+      <div className="space-y-6">
+        <div className="flex items-center justify-between animate-pulse">
           <div className="h-8 bg-muted rounded w-1/3"></div>
           {canManageExpenses && <div className="h-10 bg-primary rounded w-40"></div>}
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 animate-pulse">
             <Card className="shadow-md"><CardHeader><div className="h-4 bg-muted rounded w-1/2"></div></CardHeader><CardContent><div className="h-8 bg-muted rounded w-1/3"></div></CardContent></Card>
             <Card className="shadow-md"><CardHeader><div className="h-4 bg-muted rounded w-1/2"></div></CardHeader><CardContent><div className="h-8 bg-muted rounded w-1/3"></div></CardContent></Card>
         </div>
-        <div className="h-10 bg-muted rounded w-full md:w-1/3 mb-4"></div>
-        <Card><CardHeader><div className="h-6 bg-muted rounded w-1/4"></div></CardHeader><CardContent><div className="h-60 bg-muted rounded"></div></CardContent></Card>
-        <Card><CardHeader><div className="h-6 bg-muted rounded w-1/4"></div></CardHeader><CardContent><div className="h-40 bg-muted rounded"></div></CardContent></Card>
+        <div className="h-60 bg-muted rounded animate-pulse"></div> {/* Chart Placeholder */}
+        <div className="h-10 bg-muted rounded w-full md:w-1/3 animate-pulse mb-4"></div> {/* Search Placeholder */}
+
+        {/* Skeleton Table */}
+        <div className="space-y-2 animate-pulse">
+            <div className="flex justify-between py-2"> {/* Header row */}
+                {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-6 w-1/4" />)}
+                 <Skeleton className="h-6 w-[80px]" /> {/* Actions */}
+            </div>
+            {[...Array(ITEMS_PER_PAGE)].map((_, i) => (
+                <div key={i} className="flex items-center space-x-4 p-4 border-b">
+                    {[...Array(4)].map((_, j) => <Skeleton key={j} className="h-4 w-1/4" />)}
+                     <div className="flex gap-1 w-[80px] justify-end">
+                        <Skeleton className="h-8 w-8 rounded-md" />
+                        <Skeleton className="h-8 w-8 rounded-md" />
+                    </div>
+                </div>
+            ))}
+        </div>
+         <div className="flex items-center justify-between mt-4 animate-pulse">
+            <Skeleton className="h-4 w-1/4" />
+            <div className="flex gap-2">
+                <Skeleton className="h-9 w-20" />
+                <Skeleton className="h-9 w-20" />
+            </div>
+        </div>
       </div>
     );
   }
@@ -183,7 +205,7 @@ export default function ExpensesPage() {
         </Card>
       </div>
       
-      <ExpensesByCategoryChart expenses={expenses} /> {/* Pass all expenses for overall chart view */}
+      <ExpensesByCategoryChart expenses={expenses} />
 
       <div className="flex items-center gap-2 mb-4">
         <Search className="h-5 w-5 text-muted-foreground" />
