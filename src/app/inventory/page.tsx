@@ -12,7 +12,10 @@ import { useState, useEffect, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { initialDropdownCategories } from '@/app/settings/page'; // For supplier lookup
+import { initialDropdownCategories } from '@/app/settings/page'; 
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import AddEditInventoryOrderForm from "@/components/inventory/AddEditInventoryOrderForm";
+import { useToast } from "@/hooks/use-toast";
 
 const ITEMS_PER_PAGE = 5;
 const ORDERS_PER_PAGE = 5;
@@ -23,7 +26,7 @@ type ItemSortConfig = {
   direction: 'ascending' | 'descending';
 } | null;
 
-type SortableOrderKeys = keyof InventoryOrder | 'supplierName';
+type SortableOrderKeys = keyof InventoryOrder | 'supplierName'; // Add 'supplierName' for sorting
 type OrderSortConfig = {
   key: SortableOrderKeys;
   direction: 'ascending' | 'descending';
@@ -38,8 +41,14 @@ const getInvoiceProviders = (): DropdownOptionDisplayItem[] => {
 
 export default function InventoryPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [mounted, setMounted] = useState(false);
   const [invoiceProviders, setInvoiceProviders] = useState<DropdownOptionDisplayItem[]>([]);
+
+  // Dialog states for Orders
+  const [isAddEditOrderDialogOpen, setIsAddEditOrderDialogOpen] = useState(false);
+  const [editingOrder, setEditingOrder] = useState<InventoryOrder | null>(null);
+
 
   useEffect(() => {
     setMounted(true);
@@ -47,13 +56,11 @@ export default function InventoryPage() {
   }, []);
 
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([
-    { id: "1", name: "Dental Masks", quantity: 150, maxStock: 200, unit: "boxes", lowStockThreshold: 20, imageUrl: "https://placehold.co/80x80", imageHint: "medical masks" },
-    { id: "2", name: "Gloves (Medium)", quantity: 80, maxStock: 100, unit: "boxes", lowStockThreshold: 15, imageUrl: "https://placehold.co/80x80", imageHint: "medical gloves" },
-    { id: "3", name: "Anesthetic Solution", quantity: 15, maxStock: 50, unit: "vials", lowStockThreshold: 10, imageUrl: "https://placehold.co/80x80", imageHint: "medical vials" },
-    { id: "4", name: "Cotton Rolls", quantity: 250, maxStock: 300, unit: "packs", lowStockThreshold: 50, imageUrl: "https://placehold.co/80x80", imageHint: "dental supplies" },
-    { id: "5", name: "Composite Resin A2", quantity: 5, maxStock: 20, unit: "syringes", lowStockThreshold: 5, imageUrl: "https://placehold.co/80x80", imageHint: "dental material" },
-    { id: "6", name: "Bonding Agent", quantity: 12, maxStock: 25, unit: "bottles", lowStockThreshold: 5, imageUrl: "https://placehold.co/80x80", imageHint: "dental liquid" },
-    { id: "7", name: "Prophy Paste", quantity: 90, maxStock: 150, unit: "cups", lowStockThreshold: 30, imageUrl: "https://placehold.co/80x80", imageHint: "dental paste" },
+    { id: "item1", name: "Dental Masks", quantity: 150, maxStock: 200, unit: "boxes", lowStockThreshold: 20, imageUrl: "https://placehold.co/80x80", imageHint: "medical masks" },
+    { id: "item2", name: "Gloves (Medium)", quantity: 80, maxStock: 100, unit: "boxes", lowStockThreshold: 15, imageUrl: "https://placehold.co/80x80", imageHint: "medical gloves" },
+    { id: "item3", name: "Anesthetic Solution", quantity: 15, maxStock: 50, unit: "vials", lowStockThreshold: 10, imageUrl: "https://placehold.co/80x80", imageHint: "medical vials" },
+    { id: "item4", name: "Cotton Rolls", quantity: 250, maxStock: 300, unit: "packs", lowStockThreshold: 50, imageUrl: "https://placehold.co/80x80", imageHint: "dental supplies" },
+    { id: "item5", name: "Composite Resin A2", quantity: 5, maxStock: 20, unit: "syringes", lowStockThreshold: 5, imageUrl: "https://placehold.co/80x80", imageHint: "dental material" },
   ]);
 
   const [inventoryOrders, setInventoryOrders] = useState<InventoryOrder[]>([
@@ -62,8 +69,8 @@ export default function InventoryPage() {
       orderDate: new Date("2024-07-01").toISOString(), expectedDeliveryDate: new Date("2024-07-15").toISOString(),
       status: InventoryOrderStatus.Received,
       items: [
-        { id: "oi1", inventoryItemId: "1", itemName: "Dental Masks", quantityOrdered: 10, costPerItem: 10, quantityReceived: 10 },
-        { id: "oi2", inventoryItemId: "2", itemName: "Gloves (Medium)", quantityOrdered: 5, costPerItem: 12, quantityReceived: 5 },
+        { id: "oi1", inventoryItemId: "item1", itemName: "Dental Masks", quantityOrdered: 10, costPerItem: 10, quantityReceived: 10 },
+        { id: "oi2", inventoryItemId: "item2", itemName: "Gloves (Medium)", quantityOrdered: 5, costPerItem: 12, quantityReceived: 5 },
       ],
       totalCost: (10*10) + (5*12), 
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
@@ -73,19 +80,17 @@ export default function InventoryPage() {
       orderDate: new Date("2024-07-10").toISOString(), expectedDeliveryDate: new Date("2024-07-25").toISOString(),
       status: InventoryOrderStatus.Ordered,
       items: [
-        { id: "oi3", inventoryItemId: "3", itemName: "Anesthetic Solution", quantityOrdered: 20, costPerItem: 8, quantityReceived: 0 },
+        { id: "oi3", inventoryItemId: "item3", itemName: "Anesthetic Solution", quantityOrdered: 20, costPerItem: 8, quantityReceived: 0 },
       ],
       totalCost: 20*8,
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     },
   ]);
 
-  // State for Inventory Items Table
   const [searchTermItems, setSearchTermItems] = useState('');
   const [sortConfigItems, setSortConfigItems] = useState<ItemSortConfig>({ key: 'name', direction: 'ascending' });
   const [currentPageItems, setCurrentPageItems] = useState(1);
 
-  // State for Inventory Orders Table (will be used later for filtering/sorting)
   const [searchTermOrders, setSearchTermOrders] = useState('');
   const [sortConfigOrders, setSortConfigOrders] = useState<OrderSortConfig>({ key: 'orderDate', direction: 'descending' });
   const [currentPageOrders, setCurrentPageOrders] = useState(1);
@@ -142,37 +147,103 @@ export default function InventoryPage() {
     </TableHead>
   );
 
-  // Placeholder for Add/Edit Item Dialog Logic
   const handleAddItem = () => alert("Add New Item dialog to be implemented.");
   const handleEditItem = (item: InventoryItem) => alert(`Edit Item dialog for ${item.name} to be implemented.`);
   const handleAdjustStock = (item: InventoryItem) => alert(`Adjust Stock dialog for ${item.name} to be implemented.`);
   const handleDeleteItem = (itemId: string) => {
     if(confirm("Are you sure you want to delete this item?")) {
       setInventoryItems(prev => prev.filter(item => item.id !== itemId));
+      toast({ title: "Item Deleted", description: "Inventory item has been removed." });
     }
   };
 
   // --- Inventory Orders Logic ---
-  const displayedOrders = useMemo(() => {
+  const filteredAndSortedOrders = useMemo(() => {
     let processedOrders = inventoryOrders.map(order => ({
       ...order,
       supplierName: invoiceProviders.find(p => p.id === order.supplierId)?.name || 'Unknown Supplier',
     }));
-    // TODO: Add filtering and sorting for orders
-    const startIndex = (currentPageOrders - 1) * ORDERS_PER_PAGE;
-    return processedOrders.slice(startIndex, startIndex + ORDERS_PER_PAGE);
-  }, [inventoryOrders, invoiceProviders, currentPageOrders, searchTermOrders, sortConfigOrders]);
 
-  const totalPagesOrders = Math.ceil(inventoryOrders.length / ORDERS_PER_PAGE);
+    if (searchTermOrders) {
+      processedOrders = processedOrders.filter(order =>
+        order.orderNumber.toLowerCase().includes(searchTermOrders.toLowerCase()) ||
+        (order.supplierName && order.supplierName.toLowerCase().includes(searchTermOrders.toLowerCase()))
+      );
+    }
+
+    if (sortConfigOrders !== null) {
+      processedOrders.sort((a, b) => {
+        let aValue: any = a[sortConfigOrders.key as keyof typeof a];
+        let bValue: any = b[sortConfigOrders.key as keyof typeof b];
+        if (sortConfigOrders.key === 'orderDate' || sortConfigOrders.key === 'expectedDeliveryDate') {
+            aValue = aValue ? new Date(aValue).getTime() : 0;
+            bValue = bValue ? new Date(bValue).getTime() : 0;
+        }
+        if (aValue < bValue) return sortConfigOrders.direction === 'ascending' ? -1 : 1;
+        if (aValue > bValue) return sortConfigOrders.direction === 'ascending' ? 1 : -1;
+        return 0;
+      });
+    }
+    return processedOrders;
+  }, [inventoryOrders, invoiceProviders, searchTermOrders, sortConfigOrders]);
+
+  const totalPagesOrders = Math.ceil(filteredAndSortedOrders.length / ORDERS_PER_PAGE);
+  const paginatedOrders = useMemo(() => {
+    const startIndex = (currentPageOrders - 1) * ORDERS_PER_PAGE;
+    return filteredAndSortedOrders.slice(startIndex, startIndex + ORDERS_PER_PAGE);
+  }, [filteredAndSortedOrders, currentPageOrders]);
   
-  const handleAddNewOrder = () => alert("Add New Order dialog to be implemented.");
-  const handleViewOrderDetails = (order: InventoryOrder) => alert(`View details for order ${order.orderNumber}`);
-  const handleEditOrder = (order: InventoryOrder) => alert(`Edit order ${order.orderNumber}`);
+  const handleSortOrders = (key: SortableOrderKeys) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfigOrders && sortConfigOrders.key === key && sortConfigOrders.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfigOrders({ key, direction });
+    setCurrentPageOrders(1);
+  };
+
+  const renderSortIconOrders = (columnKey: SortableOrderKeys) => {
+    if (!sortConfigOrders || sortConfigOrders.key !== columnKey) return <ArrowUpDown className="ml-1 h-3 w-3 opacity-50" />;
+    if (sortConfigOrders.direction === 'ascending') return <ArrowUp className="ml-1 h-3 w-3" />;
+    return <ArrowDown className="ml-1 h-3 w-3" />;
+  };
+
+  const createSortableHeaderOrders = (key: SortableOrderKeys, label: string, className?: string) => (
+    <TableHead className={className}>
+      <Button variant="ghost" onClick={() => handleSortOrders(key)} className="px-1 py-0 h-auto hover:bg-transparent font-semibold">
+        {label}
+        {renderSortIconOrders(key)}
+      </Button>
+    </TableHead>
+  );
+
+  const handleAddNewOrder = () => {
+    setEditingOrder(null);
+    setIsAddEditOrderDialogOpen(true);
+  };
+  const handleEditOrder = (order: InventoryOrder) => {
+    setEditingOrder(order);
+    setIsAddEditOrderDialogOpen(true);
+  };
+  const handleViewOrderDetails = (order: InventoryOrder) => alert(`View details for order ${order.orderNumber} (to be implemented).`);
   const handleDeleteOrder = (orderId: string) => {
-     if(confirm("Are you sure you want to delete this order?")) {
+     if(confirm("Are you sure you want to delete this order? This action cannot be undone.")) {
       setInventoryOrders(prev => prev.filter(order => order.id !== orderId));
+      toast({ title: "Order Deleted", description: `Order ID ${orderId} has been removed.`});
     }
   };
+  const handleSaveOrder = (orderData: InventoryOrder) => {
+    if (editingOrder) {
+      setInventoryOrders(prev => prev.map(o => o.id === orderData.id ? orderData : o));
+      toast({ title: "Order Updated", description: `Order ${orderData.orderNumber} has been updated.`});
+    } else {
+      setInventoryOrders(prev => [orderData, ...prev]);
+      toast({ title: "Order Added", description: `New order ${orderData.orderNumber} has been added.`});
+    }
+    setIsAddEditOrderDialogOpen(false);
+    setEditingOrder(null);
+  };
+
 
   const getOrderStatusBadgeVariant = (status: InventoryOrderStatus) => {
     switch (status) {
@@ -363,35 +434,45 @@ export default function InventoryPage() {
       </section> {/* End Inventory Items Section */}
 
       {/* Inventory Orders Section */}
-      <section className="mt-12"> {/* Added margin-top for separation */}
+      <section className="mt-12"> 
         <Card className="shadow-lg">
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div>
               <CardTitle className="flex items-center gap-2 text-2xl"><ShoppingCart /> Inventory Orders</CardTitle>
               <CardDescription>Manage purchase orders for inventory restocking.</CardDescription>
             </div>
+             <div className="flex items-center gap-2 w-full md:w-auto">
+                <Search className="h-5 w-5 text-muted-foreground" />
+                <Input
+                    type="text"
+                    placeholder="Search orders..."
+                    value={searchTermOrders}
+                    onChange={(e) => { setSearchTermOrders(e.target.value); setCurrentPageOrders(1);}}
+                    className="max-w-xs"
+                />
+            </div>
             {canManageInventory && (
-              <Button onClick={handleAddNewOrder}>
+              <Button onClick={handleAddNewOrder} className="w-full md:w-auto">
                 <PlusCircle className="mr-2 h-4 w-4" /> Add New Order
               </Button>
             )}
           </CardHeader>
           <CardContent>
-            {displayedOrders.length > 0 ? (
+            {paginatedOrders.length > 0 ? (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Order #</TableHead>
-                    <TableHead>Supplier</TableHead>
-                    <TableHead>Order Date</TableHead>
-                    <TableHead>Expected Delivery</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Total Cost</TableHead>
+                    {createSortableHeaderOrders('orderNumber', 'Order #')}
+                    {createSortableHeaderOrders('supplierName', 'Supplier')}
+                    {createSortableHeaderOrders('orderDate', 'Order Date')}
+                    {createSortableHeaderOrders('expectedDeliveryDate', 'Expected Delivery')}
+                    {createSortableHeaderOrders('status', 'Status')}
+                    {createSortableHeaderOrders('totalCost', 'Total Cost', 'text-right')}
                     {canManageInventory && <TableHead className="text-right">Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {displayedOrders.map((order) => (
+                  {paginatedOrders.map((order) => (
                     <TableRow key={order.id} className="hover:bg-muted/50">
                       <TableCell className="font-medium">{order.orderNumber}</TableCell>
                       <TableCell>{order.supplierName}</TableCell>
@@ -405,10 +486,10 @@ export default function InventoryPage() {
                       <TableCell className="text-right font-semibold">${order.totalCost.toFixed(2)}</TableCell>
                       {canManageInventory && (
                         <TableCell className="text-right">
-                          <Button variant="ghost" size="icon" onClick={() => handleViewOrderDetails(order)} title="View Details">
-                             <PackageSearch className="h-4 w-4" /> {/* Using PackageSearch for view details */}
+                          <Button variant="ghost" size="icon" onClick={() => handleViewOrderDetails(inventoryOrders.find(o => o.id === order.id)!)} title="View Details">
+                             <PackageSearch className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" size="icon" onClick={() => handleEditOrder(order)} title="Edit Order">
+                          <Button variant="ghost" size="icon" onClick={() => handleEditOrder(inventoryOrders.find(o => o.id === order.id)!)} title="Edit Order">
                             <Edit className="h-4 w-4" />
                           </Button>
                           <Button variant="ghost" size="icon" onClick={() => handleDeleteOrder(order.id)} className="text-destructive hover:text-destructive" title="Delete Order">
@@ -423,15 +504,18 @@ export default function InventoryPage() {
             ) : (
               <div className="text-center p-8">
                 <ShoppingCart className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-                <p className="text-muted-foreground">No inventory orders found. {canManageInventory ? "Start by adding a new order." : ""}</p>
+                <p className="text-muted-foreground">
+                  {searchTermOrders ? "No orders match your search." : "No inventory orders found."} 
+                  {canManageInventory && !searchTermOrders ? " Start by adding a new order." : ""}
+                </p>
               </div>
             )}
           </CardContent>
         </Card>
-        {displayedOrders.length > 0 && totalPagesOrders > 1 && (
+        {paginatedOrders.length > 0 && totalPagesOrders > 1 && (
           <div className="flex items-center justify-between mt-4">
             <p className="text-sm text-muted-foreground">
-              Showing {((currentPageOrders - 1) * ORDERS_PER_PAGE) + 1} to {Math.min(currentPageOrders * ORDERS_PER_PAGE, inventoryOrders.length)} of {inventoryOrders.length} orders.
+              Showing {((currentPageOrders - 1) * ORDERS_PER_PAGE) + 1} to {Math.min(currentPageOrders * ORDERS_PER_PAGE, filteredAndSortedOrders.length)} of {filteredAndSortedOrders.length} orders.
             </p>
             <div className="flex gap-2">
               <Button 
@@ -453,8 +537,34 @@ export default function InventoryPage() {
             </div>
           </div>
         )}
-        {displayedOrders.length > 0 && totalPagesOrders > 1 && <p className="text-xs text-muted-foreground text-center mt-2">Page {currentPageOrders} of {totalPagesOrders}</p>}
-      </section> {/* End Inventory Orders Section */}
+        {paginatedOrders.length > 0 && totalPagesOrders > 1 && <p className="text-xs text-muted-foreground text-center mt-2">Page {currentPageOrders} of {totalPagesOrders}</p>}
+      </section> 
+
+      {/* Add/Edit Inventory Order Dialog */}
+      <Dialog open={isAddEditOrderDialogOpen} onOpenChange={(isOpen) => {
+        setIsAddEditOrderDialogOpen(isOpen);
+        if (!isOpen) setEditingOrder(null);
+      }}>
+        <DialogContent className="sm:max-w-[700px] md:max-w-[800px] lg:max-w-[900px]">
+          <DialogHeader>
+            <DialogTitle>{editingOrder ? "Edit Inventory Order" : "Add New Inventory Order"}</DialogTitle>
+            <DialogDescription>
+              {editingOrder ? `Update details for order ${editingOrder.orderNumber}.` : "Enter details for the new inventory purchase order."}
+            </DialogDescription>
+          </DialogHeader>
+          <AddEditInventoryOrderForm
+            order={editingOrder}
+            suppliersList={invoiceProviders}
+            inventoryItemsList={inventoryItems}
+            onSave={handleSaveOrder}
+            onCancel={() => {
+              setIsAddEditOrderDialogOpen(false);
+              setEditingOrder(null);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 }
