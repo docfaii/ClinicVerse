@@ -8,8 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PlusCircle, Users, ArrowUpDown, Search, ListFilter, AlertTriangle, CalendarCheck2, FlaskConical } from "lucide-react";
-import type { PatientVisit, UserRole, PaymentDetail, LabWorkItem } from "@/types";
-import { VisitStatus, PaymentMode, LabWorkStatus } from "@/types";
+import type { PatientVisit, PaymentDetail, LabWorkItem } from "@/types"; // UserRole removed from type-only import
+import { VisitStatus, PaymentMode, LabWorkStatus, UserRole } from "@/types"; // UserRole added as value import
 import AddEditVisitForm from "@/components/patients/AddEditVisitForm";
 import PatientVisitsTable from "@/components/patients/PatientVisitsTable";
 import { useToast } from '@/hooks/use-toast';
@@ -205,6 +205,7 @@ export default function PatientsPage() {
       direction = 'descending';
     }
     setSortConfig({ key, direction });
+    setCurrentPage(1); // Reset to first page on sort change
   };
 
   const handleViewChange = (view: ActiveView) => {
@@ -264,6 +265,11 @@ export default function PatientsPage() {
           bValue = b[sortConfig.key as keyof PatientVisit];
         }
         
+        if (sortConfig.key === 'date' || sortConfig.key === 'nextAppointmentDate') {
+            aValue = aValue ? new Date(aValue).getTime() : 0;
+            bValue = bValue ? new Date(bValue).getTime() : 0;
+        }
+
         if (aValue < bValue) {
           return sortConfig.direction === 'ascending' ? -1 : 1;
         }
@@ -364,30 +370,32 @@ export default function PatientsPage() {
             sortConfig={sortConfig}
             onSort={handleSort}
           />
-          <div className="flex items-center justify-between mt-4">
-            <p className="text-sm text-muted-foreground">
-              Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, filteredAndSortedVisits.length)} of {filteredAndSortedVisits.length} visits.
-            </p>
-            <div className="flex gap-2">
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                disabled={currentPage === 1}
-              >
-                Previous
-              </Button>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                disabled={currentPage === totalPages}
-              >
-                Next
-              </Button>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between mt-4">
+                <p className="text-sm text-muted-foreground">
+                Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, filteredAndSortedVisits.length)} of {filteredAndSortedVisits.length} visits.
+                </p>
+                <div className="flex gap-2">
+                <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                    disabled={currentPage === 1}
+                >
+                    Previous
+                </Button>
+                <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                    disabled={currentPage === totalPages}
+                >
+                    Next
+                </Button>
+                </div>
             </div>
-          </div>
-          <p className="text-xs text-muted-foreground text-center mt-2">Page {currentPage} of {totalPages}</p>
+          )}
+          {totalPages > 1 && <p className="text-xs text-muted-foreground text-center mt-2">Page {currentPage} of {totalPages}</p>}
         </>
       ) : (
         <Card className="text-center p-8 shadow-md">
