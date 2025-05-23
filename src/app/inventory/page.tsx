@@ -4,7 +4,7 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { PlusCircle, Archive, PackageSearch, AlertTriangle, Edit, Trash2, Settings2, Search, ArrowUpDown, ArrowUp, ArrowDown, ShoppingCart } from "lucide-react";
+import { PlusCircle, Archive, PackageSearch, AlertTriangle, Edit, Trash2, Settings2, Search, ArrowUpDown, ArrowUp, ArrowDown, ShoppingCart, Eye } from "lucide-react";
 import Image from "next/image";
 import { useAuth } from "@/context/AuthContext";
 import { UserRole, type InventoryItem, type InventoryOrder, InventoryOrderStatus, type DropdownOptionDisplayItem } from "@/types";
@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { initialDropdownCategories } from '@/app/settings/page'; 
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import AddEditInventoryOrderForm from "@/components/inventory/AddEditInventoryOrderForm";
 import { useToast } from "@/hooks/use-toast";
 
@@ -26,7 +26,7 @@ type ItemSortConfig = {
   direction: 'ascending' | 'descending';
 } | null;
 
-type SortableOrderKeys = keyof InventoryOrder | 'supplierName'; // Add 'supplierName' for sorting
+type SortableOrderKeys = keyof InventoryOrder | 'supplierName'; 
 type OrderSortConfig = {
   key: SortableOrderKeys;
   direction: 'ascending' | 'descending';
@@ -48,6 +48,8 @@ export default function InventoryPage() {
   // Dialog states for Orders
   const [isAddEditOrderDialogOpen, setIsAddEditOrderDialogOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<InventoryOrder | null>(null);
+  const [isViewOrderDialogOpen, setIsViewOrderDialogOpen] = useState(false);
+  const [viewingOrder, setViewingOrder] = useState<InventoryOrder | null>(null);
 
 
   useEffect(() => {
@@ -151,6 +153,7 @@ export default function InventoryPage() {
   const handleEditItem = (item: InventoryItem) => alert(`Edit Item dialog for ${item.name} to be implemented.`);
   const handleAdjustStock = (item: InventoryItem) => alert(`Adjust Stock dialog for ${item.name} to be implemented.`);
   const handleDeleteItem = (itemId: string) => {
+    if (!canManageInventory) return;
     if(confirm("Are you sure you want to delete this item?")) {
       setInventoryItems(prev => prev.filter(item => item.id !== itemId));
       toast({ title: "Item Deleted", description: "Inventory item has been removed." });
@@ -218,21 +221,28 @@ export default function InventoryPage() {
   );
 
   const handleAddNewOrder = () => {
+    if (!canManageInventory) return;
     setEditingOrder(null);
     setIsAddEditOrderDialogOpen(true);
   };
   const handleEditOrder = (order: InventoryOrder) => {
+    if (!canManageInventory) return;
     setEditingOrder(order);
     setIsAddEditOrderDialogOpen(true);
   };
-  const handleViewOrderDetails = (order: InventoryOrder) => alert(`View details for order ${order.orderNumber} (to be implemented).`);
+  const handleViewOrderDetails = (order: InventoryOrder) => {
+    setViewingOrder(order);
+    setIsViewOrderDialogOpen(true);
+  };
   const handleDeleteOrder = (orderId: string) => {
+     if (!canManageInventory) return;
      if(confirm("Are you sure you want to delete this order? This action cannot be undone.")) {
       setInventoryOrders(prev => prev.filter(order => order.id !== orderId));
       toast({ title: "Order Deleted", description: `Order ID ${orderId} has been removed.`});
     }
   };
   const handleSaveOrder = (orderData: InventoryOrder) => {
+    if (!canManageInventory) return;
     if (editingOrder) {
       setInventoryOrders(prev => prev.map(o => o.id === orderData.id ? orderData : o));
       toast({ title: "Order Updated", description: `Order ${orderData.orderNumber} has been updated.`});
@@ -468,7 +478,7 @@ export default function InventoryPage() {
                     {createSortableHeaderOrders('expectedDeliveryDate', 'Expected Delivery')}
                     {createSortableHeaderOrders('status', 'Status')}
                     {createSortableHeaderOrders('totalCost', 'Total Cost', 'text-right')}
-                    {canManageInventory && <TableHead className="text-right">Actions</TableHead>}
+                    <TableHead className="text-right">Actions</TableHead> 
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -484,19 +494,21 @@ export default function InventoryPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right font-semibold">${order.totalCost.toFixed(2)}</TableCell>
-                      {canManageInventory && (
-                        <TableCell className="text-right">
-                          <Button variant="ghost" size="icon" onClick={() => handleViewOrderDetails(inventoryOrders.find(o => o.id === order.id)!)} title="View Details">
-                             <PackageSearch className="h-4 w-4" />
-                          </Button>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="icon" onClick={() => handleViewOrderDetails(inventoryOrders.find(o => o.id === order.id)!)} title="View Details">
+                           <Eye className="h-4 w-4" />
+                        </Button>
+                        {canManageInventory && (
+                          <>
                           <Button variant="ghost" size="icon" onClick={() => handleEditOrder(inventoryOrders.find(o => o.id === order.id)!)} title="Edit Order">
                             <Edit className="h-4 w-4" />
                           </Button>
                           <Button variant="ghost" size="icon" onClick={() => handleDeleteOrder(order.id)} className="text-destructive hover:text-destructive" title="Delete Order">
                             <Trash2 className="h-4 w-4" />
                           </Button>
-                        </TableCell>
-                      )}
+                          </>
+                        )}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -565,6 +577,87 @@ export default function InventoryPage() {
         </DialogContent>
       </Dialog>
 
+      {/* View Order Details Dialog */}
+      <Dialog open={isViewOrderDialogOpen} onOpenChange={(isOpen) => {
+          setIsViewOrderDialogOpen(isOpen);
+          if (!isOpen) setViewingOrder(null);
+      }}>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle>Order Details: {viewingOrder?.orderNumber}</DialogTitle>
+            <DialogDescription>
+              Summary of the selected inventory order.
+            </DialogDescription>
+          </DialogHeader>
+          {viewingOrder && (
+            <div className="space-y-4 py-4 max-h-[70vh] overflow-y-auto">
+              <div>
+                <Label className="font-semibold">Supplier:</Label>
+                <p className="text-sm">{invoiceProviders.find(p => p.id === viewingOrder.supplierId)?.name || 'Unknown Supplier'}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="font-semibold">Order Date:</Label>
+                  <p className="text-sm">{new Date(viewingOrder.orderDate).toLocaleDateString()}</p>
+                </div>
+                <div>
+                  <Label className="font-semibold">Expected Delivery:</Label>
+                  <p className="text-sm">{viewingOrder.expectedDeliveryDate ? new Date(viewingOrder.expectedDeliveryDate).toLocaleDateString() : 'N/A'}</p>
+                </div>
+              </div>
+              <div>
+                <Label className="font-semibold">Status:</Label>
+                <p><Badge variant="outline" className={getOrderStatusBadgeVariant(viewingOrder.status)}>{viewingOrder.status}</Badge></p>
+              </div>
+              
+              <div className="space-y-2">
+                <Label className="font-semibold text-lg">Items Ordered:</Label>
+                {viewingOrder.items.length > 0 ? (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Item Name</TableHead>
+                        <TableHead className="text-center">Qty Ordered</TableHead>
+                        <TableHead className="text-right">Cost/Item</TableHead>
+                        <TableHead className="text-right">Subtotal</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {viewingOrder.items.map(item => (
+                        <TableRow key={item.id}>
+                          <TableCell>{item.itemName}</TableCell>
+                          <TableCell className="text-center">{item.quantityOrdered}</TableCell>
+                          <TableCell className="text-right">${item.costPerItem.toFixed(2)}</TableCell>
+                          <TableCell className="text-right">${(item.quantityOrdered * item.costPerItem).toFixed(2)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No items in this order.</p>
+                )}
+              </div>
+
+              {viewingOrder.notes && (
+                <div>
+                  <Label className="font-semibold">Notes:</Label>
+                  <p className="text-sm whitespace-pre-wrap bg-muted p-2 rounded-md">{viewingOrder.notes}</p>
+                </div>
+              )}
+              
+              <div className="text-right font-bold text-xl pt-4 border-t">
+                Grand Total: ${viewingOrder.totalCost.toFixed(2)}
+              </div>
+            </div>
+          )}
+          <DialogFooter className="pt-4">
+            <Button variant="outline" onClick={() => setIsViewOrderDialogOpen(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 }
+
+    
