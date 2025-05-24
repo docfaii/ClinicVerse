@@ -2,23 +2,24 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription as PageDescription } from "@/components/ui/card"; // Renamed CardDescription
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { PlusCircle, FileText as InvoiceIcon, Edit, Trash2, ReceiptEuro, Search, ArrowUpDown, ArrowUp, ArrowDown, Loader2 } from "lucide-react";
+import { PlusCircle, FileText as InvoiceIcon, Edit, Trash2, ReceiptEuro, Search, ArrowUpDown, ArrowUp, ArrowDown, Loader2, Eye } from "lucide-react";
 import type { SupplierInvoice, SupplierInvoicePayment, DropdownOptionDisplayItem, InvoiceStatus as InvoiceStatusEnum } from "@/types";
 import { InvoiceStatus, SupplierPaymentMode } from "@/types";
 import AddEditInvoiceForm from "@/components/invoices/AddEditInvoiceForm";
 import AddInvoicePaymentForm, { type InvoicePaymentFormInputs } from "@/components/invoices/AddInvoicePaymentForm";
 import { useToast } from '@/hooks/use-toast';
-import { initialDropdownCategories } from '@/app/settings/page'; 
+import { initialDropdownCategories } from '@/app/settings/page';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 
 
-const ITEMS_PER_PAGE = 5;
+const ITEMS_PER_PAGE = 10; // Increased items per page
 
 const getInvoiceProviders = (): DropdownOptionDisplayItem[] => {
   const providersCategory = initialDropdownCategories.find(cat => cat.id === 'invoiceProviders');
@@ -40,7 +41,7 @@ const updateInvoiceStatus = (invoice: SupplierInvoice): InvoiceStatus => {
   if (balance <= 0 && invoice.totalAmount > 0) return InvoiceStatus.Paid;
   if (balance < invoice.totalAmount && balance > 0) return InvoiceStatus.PartiallyPaid;
   if (balance === invoice.totalAmount && new Date(invoice.dueDate) < new Date() && invoice.status !== InvoiceStatus.Draft && invoice.status !== InvoiceStatus.Cancelled) return InvoiceStatus.Overdue;
-  return invoice.status; 
+  return invoice.status;
 };
 
 type SortableInvoiceKeys = keyof SupplierInvoice | 'providerName' | 'balance';
@@ -48,6 +49,29 @@ type SortConfig = {
   key: SortableInvoiceKeys;
   direction: 'ascending' | 'descending';
 } | null;
+
+interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
+  variant?: "default" | "secondary" | "destructive" | "outline" | null | undefined;
+}
+
+const getStatusBadgeProps = (status: InvoiceStatusEnum): { variant: BadgeProps['variant'], className: string, style?: React.CSSProperties } => {
+    const styleInfo = getInvoiceStatusStyles(status);
+    return {
+        variant: styleInfo?.badgeStyle || 'outline',
+        className: cn(
+            'font-semibold', // Added common font-semibold
+            styleInfo?.color && styleInfo?.badgeStyle === 'default' ? '' : '',
+            styleInfo?.color && styleInfo?.badgeStyle === 'secondary' ? '' : '',
+            styleInfo?.color && styleInfo?.badgeStyle === 'destructive' ? '' : '',
+            styleInfo?.color && styleInfo?.badgeStyle === 'outline' ? 'border-current' : ''
+        ),
+        style: {
+            color: styleInfo?.color ? (styleInfo.badgeStyle === 'outline' || !styleInfo.badgeStyle ? styleInfo.color : undefined) : undefined,
+            backgroundColor: styleInfo?.color && styleInfo.badgeStyle !== 'outline' ? `${styleInfo.color}20` : undefined, // Add alpha for background
+            borderColor: styleInfo?.color ? styleInfo.color : undefined,
+        }
+    };
+};
 
 
 export default function InvoicesPage() {
@@ -75,7 +99,7 @@ export default function InvoicesPage() {
     {
       id: "inv1",
       invoiceNumber: "INV-2024-001",
-      providerId: "prov1", 
+      providerId: "prov1",
       invoiceDate: new Date("2024-07-01").toISOString(),
       dueDate: new Date("2024-07-31").toISOString(),
       totalAmount: 500,
@@ -88,7 +112,7 @@ export default function InvoicesPage() {
     {
       id: "inv2",
       invoiceNumber: "INV-2024-002",
-      providerId: "prov2", 
+      providerId: "prov2",
       invoiceDate: new Date("2024-07-05").toISOString(),
       dueDate: new Date("2024-08-04").toISOString(),
       totalAmount: 150,
@@ -101,9 +125,9 @@ export default function InvoicesPage() {
      {
       id: "inv3",
       invoiceNumber: "INV-2024-003",
-      providerId: "prov3", 
+      providerId: "prov3",
       invoiceDate: new Date("2024-06-01").toISOString(),
-      dueDate: new Date("2024-06-30").toISOString(), 
+      dueDate: new Date("2024-06-30").toISOString(),
       totalAmount: 300,
       itemsDescription: "Marketing services.",
       status: InvoiceStatus.Overdue,
@@ -212,9 +236,8 @@ export default function InvoicesPage() {
       toast({ title: "Invoice Deleted", description: `Invoice ID ${invoiceId} has been removed.`});
     }
   };
-  
+
   const handleSaveInvoice = (invoiceData: SupplierInvoice) => {
-    // Simulate async operation
     return new Promise<void>((resolve) => {
         setTimeout(() => {
             if (editingInvoice) {
@@ -223,10 +246,10 @@ export default function InvoicesPage() {
             } else {
                 const newInvoiceWithId: SupplierInvoice = {
                     ...invoiceData,
-                    id: `inv-${Date.now()}`, 
+                    id: `inv-${Date.now()}`,
                     createdAt: new Date().toISOString(),
                     updatedAt: new Date().toISOString(),
-                    payments: invoiceData.payments || [], 
+                    payments: invoiceData.payments || [],
                     status: updateInvoiceStatus(invoiceData),
                 };
                 setInvoices(prev => [newInvoiceWithId, ...prev]);
@@ -245,7 +268,6 @@ export default function InvoicesPage() {
   };
 
   const handleAddPayment = (paymentData: InvoicePaymentFormInputs) => {
-     // Simulate async operation
     return new Promise<void>((resolve) => {
       setTimeout(() => {
         if (!currentInvoiceForPayments) {
@@ -259,7 +281,7 @@ export default function InvoicesPage() {
           paymentDate: new Date(paymentData.paymentDate).toISOString(),
         };
 
-        setInvoices(prevInvoices => 
+        setInvoices(prevInvoices =>
           prevInvoices.map(inv => {
             if (inv.id === currentInvoiceForPayments.id) {
               const updatedInvoice = {
@@ -272,7 +294,7 @@ export default function InvoicesPage() {
             return inv;
           })
         );
-        
+
         setCurrentInvoiceForPayments(prev => {
             if (!prev) return null;
             const updatedInvoice = {
@@ -283,7 +305,7 @@ export default function InvoicesPage() {
         });
 
         toast({ title: "Payment Added", description: `Payment of $${paymentData.amountPaid.toFixed(2)} recorded for invoice ${currentInvoiceForPayments.invoiceNumber}.` });
-        setIsAddPaymentDialogOpen(false); 
+        setIsAddPaymentDialogOpen(false);
         resolve();
       }, 500);
     });
@@ -320,100 +342,94 @@ export default function InvoicesPage() {
   if (!mounted) {
     return (
       <div className="space-y-6">
-        <div className="flex items-center justify-between animate-pulse">
-          <div className="h-8 bg-muted rounded w-1/3"></div>
-          <div className="h-10 bg-primary rounded w-36"></div>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Supplier Invoices</h1>
+            <PageDescription className="text-muted-foreground">Manage and track all your supplier invoices.</PageDescription>
+          </div>
+          <Skeleton className="h-10 w-36 rounded-md" />
         </div>
-        <div className="h-10 bg-muted rounded w-full md:w-1/3 animate-pulse"></div> {/* Search */}
-        
-        {/* Skeleton Table */}
-        <div className="space-y-2 animate-pulse">
-            <div className="flex justify-between py-2"> {/* Header row */}
-                {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-6 w-1/6" />)}
-                 <Skeleton className="h-6 w-[80px]" /> {/* Actions */}
-            </div>
-            {[...Array(ITEMS_PER_PAGE)].map((_, i) => (
-                <div key={i} className="flex items-center space-x-4 p-4 border-b">
-                    {[...Array(6)].map((_, j) => <Skeleton key={j} className="h-4 w-1/6" />)}
-                    <div className="flex gap-1 w-[80px] justify-end">
-                        <Skeleton className="h-8 w-8 rounded-md" />
-                        <Skeleton className="h-8 w-8 rounded-md" />
-                        <Skeleton className="h-8 w-8 rounded-md" />
-                    </div>
+
+        <Card>
+          <CardHeader>
+             <div className="flex items-center gap-2">
+                <Search className="h-5 w-5 text-muted-foreground" />
+                <Skeleton className="h-10 w-full max-w-sm rounded-md" />
+             </div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2 animate-pulse">
+                <div className="hidden md:flex justify-between py-2 border-b">
+                    {[...Array(7)].map((_, i) => <Skeleton key={i} className="h-6 flex-1 mx-1" />)}
+                    <Skeleton className="h-6 w-[100px] mx-1" />
                 </div>
-            ))}
-        </div>
-         <div className="flex items-center justify-between mt-4 animate-pulse">
-            <Skeleton className="h-4 w-1/4" />
-            <div className="flex gap-2">
-                <Skeleton className="h-9 w-20" />
-                <Skeleton className="h-9 w-20" />
+                {[...Array(ITEMS_PER_PAGE)].map((_, i) => (
+                    <div key={i} className="flex items-center space-x-2 md:space-x-4 p-2 md:p-4 border-b">
+                        <Skeleton className="h-4 flex-1" />
+                        <Skeleton className="h-4 flex-1 hidden md:block" />
+                        <Skeleton className="h-4 flex-1 hidden md:block" />
+                        <Skeleton className="h-4 flex-1" />
+                        <Skeleton className="h-4 flex-1" />
+                        <div className="flex gap-1 w-[100px] justify-end">
+                            <Skeleton className="h-8 w-8 rounded-md" />
+                            <Skeleton className="h-8 w-8 rounded-md" />
+                            <Skeleton className="h-8 w-8 rounded-md" />
+                        </div>
+                    </div>
+                ))}
             </div>
-        </div>
+            <div className="flex items-center justify-between mt-4">
+                <Skeleton className="h-4 w-1/4" />
+                <div className="flex gap-2">
+                    <Skeleton className="h-9 w-20 rounded-md" />
+                    <Skeleton className="h-9 w-20 rounded-md" />
+                </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   }
 
-  const getStatusBadgeProps = (status: InvoiceStatusEnum): { variant: BadgeProps['variant'], className: string, style?: React.CSSProperties } => {
-    const styleInfo = getInvoiceStatusStyles(status);
-    return {
-        variant: styleInfo?.badgeStyle || 'outline',
-        className: `
-            ${styleInfo?.color && styleInfo?.badgeStyle === 'default' ? '' : ''}
-            ${styleInfo?.color && styleInfo?.badgeStyle === 'secondary' ? '' : ''}
-            ${styleInfo?.color && styleInfo?.badgeStyle === 'destructive' ? '' : ''}
-            ${styleInfo?.color && styleInfo?.badgeStyle === 'outline' ? 'border-current' : ''}
-        `,
-        style: { 
-            color: styleInfo?.color ? (styleInfo.badgeStyle === 'outline' || !styleInfo.badgeStyle ? styleInfo.color : undefined) : undefined,
-            backgroundColor: styleInfo?.color && styleInfo.badgeStyle !== 'outline' ? `${styleInfo.color}20` : undefined, // Add alpha for background
-            borderColor: styleInfo?.color ? styleInfo.color : undefined,
-        }
-    };
-};
-
-  interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
-    variant?: "default" | "secondary" | "destructive" | "outline" | null | undefined;
-  }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight">Supplier Invoices</h1>
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+            <h1 className="text-3xl font-bold tracking-tight">Supplier Invoices</h1>
+            <PageDescription className="text-muted-foreground mt-1">Manage and track all your supplier invoices and payments.</PageDescription>
+        </div>
         <Button onClick={handleAddInvoice} className="w-full md:w-auto">
           <PlusCircle className="mr-2 h-4 w-4" /> Add New Invoice
         </Button>
       </div>
-      
-      <div className="flex items-center gap-2 mb-4">
-        <Search className="h-5 w-5 text-muted-foreground" />
-        <Input
-          type="text"
-          placeholder="Search by invoice # or provider..."
-          value={searchTerm}
-          onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-          className="max-w-sm"
-        />
-      </div>
-      
-      {paginatedInvoices.length > 0 ? (
-        <Card className="shadow-lg">
-          <CardHeader>
-            <CardTitle>Invoice List</CardTitle>
-            <CardDescription>Overview of all supplier invoices.</CardDescription>
-          </CardHeader>
-          <CardContent>
+
+      <Card className="shadow-lg border">
+        <CardHeader className="border-b px-4 py-3 md:px-6 md:py-4">
+           <div className="flex items-center gap-2">
+            <Search className="h-5 w-5 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="Search by invoice # or provider..."
+              value={searchTerm}
+              onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+              className="max-w-sm h-9"
+            />
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          {paginatedInvoices.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
-                  {createSortableHeader('invoiceNumber', 'Invoice #')}
-                  {createSortableHeader('providerName', 'Provider')}
-                  {createSortableHeader('invoiceDate', 'Invoice Date')}
+                  {createSortableHeader('invoiceNumber', 'Invoice #', "pl-4 md:pl-6")}
+                  {createSortableHeader('providerName', 'Provider', "hidden md:table-cell")}
+                  {createSortableHeader('invoiceDate', 'Invoice Date', "hidden sm:table-cell")}
                   {createSortableHeader('dueDate', 'Due Date')}
-                  {createSortableHeader('totalAmount', 'Total', 'text-right')}
+                  {createSortableHeader('totalAmount', 'Total', 'text-right hidden sm:table-cell')}
                   {createSortableHeader('balance', 'Balance', 'text-right')}
-                  {createSortableHeader('status', 'Status')}
-                  <TableHead className="text-right">Actions</TableHead>
+                  {createSortableHeader('status', 'Status', "hidden md:table-cell")}
+                  <TableHead className="text-right pr-4 md:pr-6">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -421,25 +437,25 @@ export default function InvoicesPage() {
                   const badgeProps = getStatusBadgeProps(invoice.status);
                   return (
                   <TableRow key={invoice.id} className="hover:bg-muted/50">
-                    <TableCell className="font-medium">{invoice.invoiceNumber}</TableCell>
-                    <TableCell>{invoice.providerName}</TableCell>
-                    <TableCell>{new Date(invoice.invoiceDate).toLocaleDateString()}</TableCell>
+                    <TableCell className="font-medium pl-4 md:pl-6">{invoice.invoiceNumber}</TableCell>
+                    <TableCell className="hidden md:table-cell">{invoice.providerName}</TableCell>
+                    <TableCell className="hidden sm:table-cell">{new Date(invoice.invoiceDate).toLocaleDateString()}</TableCell>
                     <TableCell>{new Date(invoice.dueDate).toLocaleDateString()}</TableCell>
-                    <TableCell className="text-right">${invoice.totalAmount.toFixed(2)}</TableCell>
+                    <TableCell className="text-right hidden sm:table-cell">${invoice.totalAmount.toFixed(2)}</TableCell>
                     <TableCell className="text-right font-semibold">${(invoice.balance ?? calculateBalance(invoice)).toFixed(2)}</TableCell>
-                    <TableCell>
+                    <TableCell className="hidden md:table-cell">
                       <Badge variant={badgeProps.variant} className={badgeProps.className} style={badgeProps.style}>
                         {invoice.status}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" onClick={() => handleOpenManagePayments(invoices.find(i => i.id === invoice.id)!)} title="Manage Payments">
+                    <TableCell className="text-right space-x-0 pr-4 md:pr-6">
+                      <Button variant="ghost" size="icon" onClick={() => handleOpenManagePayments(invoices.find(i => i.id === invoice.id)!)} title="Manage Payments" className="h-8 w-8">
                         <ReceiptEuro className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleEditInvoice(invoices.find(i => i.id === invoice.id)!)} title="Edit Invoice">
+                      <Button variant="ghost" size="icon" onClick={() => handleEditInvoice(invoices.find(i => i.id === invoice.id)!)} title="Edit Invoice" className="h-8 w-8">
                         <Edit className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleDeleteInvoice(invoice.id)} className="text-destructive hover:text-destructive" title="Delete Invoice">
+                      <Button variant="ghost" size="icon" onClick={() => handleDeleteInvoice(invoice.id)} className="text-destructive hover:text-destructive h-8 w-8" title="Delete Invoice">
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </TableCell>
@@ -447,70 +463,73 @@ export default function InvoicesPage() {
                 )})}
               </TableBody>
             </Table>
-          </CardContent>
-        </Card>
-      ) : (
-        <Card className="text-center p-8 shadow-md">
-           <InvoiceIcon className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-          <CardTitle className="text-xl mb-2">No Supplier Invoices Yet</CardTitle>
-          <p className="text-muted-foreground mb-4">
-             {searchTerm ? "No invoices match your search." : "Start by adding a new supplier invoice."}
-          </p>
-          {!searchTerm && (
-            <Button onClick={handleAddInvoice}>
-                <PlusCircle className="mr-2 h-4 w-4" /> Add First Invoice
-            </Button>
+          ) : (
+            <div className="text-center p-8 min-h-[200px] flex flex-col items-center justify-center">
+              <InvoiceIcon className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+              <CardTitle className="text-xl mb-2">No Supplier Invoices Found</CardTitle>
+              <PageDescription className="text-muted-foreground mb-4">
+                {searchTerm ? "No invoices match your search criteria." : "Start by adding a new supplier invoice."}
+              </PageDescription>
+              {!searchTerm && (
+                <Button onClick={handleAddInvoice}>
+                    <PlusCircle className="mr-2 h-4 w-4" /> Add First Invoice
+                </Button>
+              )}
+            </div>
           )}
-        </Card>
-      )}
-
-       {paginatedInvoices.length > 0 && totalPages > 1 && (
-        <div className="flex items-center justify-between mt-4">
-          <p className="text-sm text-muted-foreground">
-            Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, filteredAndSortedInvoices.length)} of {filteredAndSortedInvoices.length} invoices.
-          </p>
-          <div className="flex gap-2">
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              disabled={currentPage === 1}
-            >
-              Previous
-            </Button>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              disabled={currentPage === totalPages}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
-       {paginatedInvoices.length > 0 && totalPages > 1 && <p className="text-xs text-muted-foreground text-center mt-2">Page {currentPage} of {totalPages}</p>}
+        </CardContent>
+        {paginatedInvoices.length > 0 && totalPages > 1 && (
+          <CardFooter className="border-t px-4 py-3 md:px-6 md:py-4">
+            <div className="flex items-center justify-between w-full">
+                <p className="text-sm text-muted-foreground">
+                    Page {currentPage} of {totalPages}
+                </p>
+                <div className="flex gap-2">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                    disabled={currentPage === 1}
+                >
+                    Previous
+                </Button>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                    disabled={currentPage === totalPages}
+                >
+                    Next
+                </Button>
+                </div>
+            </div>
+            <p className="text-xs text-muted-foreground text-center mt-2 w-full">
+              Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, filteredAndSortedInvoices.length)} of {filteredAndSortedInvoices.length} invoices.
+            </p>
+          </CardFooter>
+        )}
+      </Card>
 
 
       <Dialog open={isAddEditInvoiceDialogOpen} onOpenChange={(isOpen) => {
         if (!isAddEditInvoiceDialogOpen) setEditingInvoice(null);
         setIsAddEditInvoiceDialogOpen(isOpen);
       }}>
-        <DialogContent className="sm:max-w-[600px]"> 
+        <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
             <DialogTitle>{editingInvoice ? "Edit Supplier Invoice" : "Add New Supplier Invoice"}</DialogTitle>
             <DialogDescription>
               {editingInvoice ? "Update the details for this supplier invoice." : "Enter the details for the new supplier invoice."}
             </DialogDescription>
           </DialogHeader>
-          <AddEditInvoiceForm 
+          <AddEditInvoiceForm
             invoice={editingInvoice}
             providers={invoiceProviders}
-            onSave={handleSaveInvoice} 
+            onSave={handleSaveInvoice}
             onCancel={() => {
               setIsAddEditInvoiceDialogOpen(false);
               setEditingInvoice(null);
-            }} 
+            }}
           />
         </DialogContent>
       </Dialog>
@@ -523,8 +542,8 @@ export default function InvoicesPage() {
           <DialogHeader>
             <DialogTitle>Manage Payments for Invoice: {currentInvoiceForPayments?.invoiceNumber}</DialogTitle>
             <DialogDescription>
-              Total: ${currentInvoiceForPayments?.totalAmount.toFixed(2)} | 
-              Paid: $${currentInvoiceForPayments ? (currentInvoiceForPayments.totalAmount - calculateBalance(currentInvoiceForPayments)).toFixed(2) : '0.00'} | 
+              Total: ${currentInvoiceForPayments?.totalAmount.toFixed(2)} |
+              Paid: $${currentInvoiceForPayments ? (currentInvoiceForPayments.totalAmount - calculateBalance(currentInvoiceForPayments)).toFixed(2) : '0.00'} |
               Balance: ${currentInvoiceForPayments ? calculateBalance(currentInvoiceForPayments).toFixed(2) : '0.00'}
             </DialogDescription>
           </DialogHeader>
