@@ -10,22 +10,21 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CardContent } from '@/components/ui/card';
 import { DialogFooter } from '@/components/ui/dialog';
 import { PlusCircle, Trash2, Loader2 } from 'lucide-react';
 import type { InventoryOrder, InventoryOrderItem, InventoryItem as MainInventoryItem, DropdownOptionDisplayItem, InventoryOrderStatus as OrderStatusEnum } from '@/types';
-import { InventoryOrderStatus } from '@/types'; 
+import { InventoryOrderStatus } from '@/types';
 
 const orderItemSchema = z.object({
   inventoryItemId: z.string().min(1, 'Item selection is required.'),
-  itemName: z.string().optional(), 
+  itemName: z.string().optional(),
   quantityOrdered: z.preprocess(
     (val) => parseInt(z.string().parse(val), 10),
     z.number().min(1, 'Quantity must be at least 1.')
   ),
   costPerItem: z.preprocess(
-    (val) => parseFloat(z.string().parse(val)),
-    z.number().positive('Cost must be a positive number.')
+    (val) => parseFloat(z.string().parse(val) || "0"), // Ensure empty string becomes 0
+    z.number().min(0, 'Cost must be zero or a positive number.') // Allow 0
   ),
 });
 
@@ -69,7 +68,7 @@ export default function AddEditInventoryOrderForm({
       status: order?.status || InventoryOrderStatus.Draft,
       items: order?.items.map(item => ({
         inventoryItemId: item.inventoryItemId,
-        itemName: item.itemName, 
+        itemName: item.itemName,
         quantityOrdered: item.quantityOrdered,
         costPerItem: item.costPerItem,
       })) || [{ inventoryItemId: '', quantityOrdered: 1, costPerItem: 0 }],
@@ -84,7 +83,7 @@ export default function AddEditInventoryOrderForm({
 
   useEffect(() => {
     if (order) {
-      const defaultItems = order.items.length > 0 
+      const defaultItems = order.items.length > 0
         ? order.items.map(item => ({
             inventoryItemId: item.inventoryItemId,
             itemName: inventoryItemsList.find(i => i.id === item.inventoryItemId)?.name || 'Unknown Item',
@@ -104,7 +103,7 @@ export default function AddEditInventoryOrderForm({
       });
     } else {
       reset({
-        orderNumber: `PO-${Date.now().toString().slice(-6)}`, 
+        orderNumber: `PO-${Date.now().toString().slice(-6)}`,
         supplierId: '',
         orderDate: new Date().toISOString().split('T')[0],
         expectedDeliveryDate: '',
@@ -128,14 +127,14 @@ export default function AddEditInventoryOrderForm({
   const onSubmitHandler: SubmitHandler<InventoryOrderFormInputs> = async (data) => {
     setIsSubmitting(true);
     const totalCost = data.items.reduce((sum, item) => sum + (item.quantityOrdered * item.costPerItem), 0);
-    
+
     const processedOrderItems: InventoryOrderItem[] = data.items.map((item, index) => ({
-      id: order?.items[index]?.id || `new-item-${Date.now()}-${index}`, 
+      id: order?.items[index]?.id || `new-item-${Date.now()}-${index}`,
       inventoryItemId: item.inventoryItemId,
       itemName: inventoryItemsList.find(i => i.id === item.inventoryItemId)?.name || 'Unknown Item',
       quantityOrdered: item.quantityOrdered,
       costPerItem: item.costPerItem,
-      quantityReceived: order?.items[index]?.quantityReceived || 0, 
+      quantityReceived: order?.items[index]?.quantityReceived || 0,
     }));
 
     const finalOrderData: InventoryOrder = {
@@ -146,7 +145,7 @@ export default function AddEditInventoryOrderForm({
       expectedDeliveryDate: data.expectedDeliveryDate ? new Date(data.expectedDeliveryDate).toISOString() : undefined,
       status: data.status,
       items: processedOrderItems,
-      totalCost, 
+      totalCost,
       notes: data.notes,
       updatedAt: new Date().toISOString(),
     };
@@ -161,7 +160,7 @@ export default function AddEditInventoryOrderForm({
 
   return (
     <form onSubmit={handleSubmit(onSubmitHandler)}>
-      <CardContent className="space-y-4 max-h-[70vh] overflow-y-auto p-4">
+      <div className="space-y-4 p-4 max-h-[70vh] overflow-y-auto">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <Label htmlFor="orderNumber">Order Number</Label>
@@ -215,8 +214,8 @@ export default function AddEditInventoryOrderForm({
         <div className="space-y-3 pt-4">
           <Label className="text-lg font-medium">Order Items</Label>
           {fields.map((field, index) => (
-            <div key={field.id} className="grid grid-cols-[1fr_auto_auto_auto] gap-2 items-end p-3 border rounded-md">
-              <div className="col-span-full md:col-span-1">
+            <div key={field.id} className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_auto] gap-3 items-end p-3 border rounded-md bg-muted/30">
+              <div className="col-span-full sm:col-span-1">
                 <Label htmlFor={`items.${index}.inventoryItemId`}>Item</Label>
                 <Controller
                   name={`items.${index}.inventoryItemId`}
@@ -232,7 +231,7 @@ export default function AddEditInventoryOrderForm({
                     </Select>
                   )}
                 />
-                {errors.items?.[index]?.inventoryItemId && <p className="text-xs text-destructive mt-1">{errors.items[index].inventoryItemId.message}</p>}
+                {errors.items?.[index]?.inventoryItemId && <p className="text-xs text-destructive mt-1">{errors.items[index].inventoryItemId?.message}</p>}
               </div>
               <div>
                 <Label htmlFor={`items.${index}.quantityOrdered`}>Quantity</Label>
@@ -242,7 +241,7 @@ export default function AddEditInventoryOrderForm({
                   min="1"
                   {...register(`items.${index}.quantityOrdered`)}
                 />
-                {errors.items?.[index]?.quantityOrdered && <p className="text-xs text-destructive mt-1">{errors.items[index].quantityOrdered.message}</p>}
+                {errors.items?.[index]?.quantityOrdered && <p className="text-xs text-destructive mt-1">{errors.items[index].quantityOrdered?.message}</p>}
               </div>
               <div>
                 <Label htmlFor={`items.${index}.costPerItem`}>Cost/Item</Label>
@@ -253,9 +252,9 @@ export default function AddEditInventoryOrderForm({
                   min="0"
                   {...register(`items.${index}.costPerItem`)}
                 />
-                {errors.items?.[index]?.costPerItem && <p className="text-xs text-destructive mt-1">{errors.items[index].costPerItem.message}</p>}
+                {errors.items?.[index]?.costPerItem && <p className="text-xs text-destructive mt-1">{errors.items[index].costPerItem?.message}</p>}
               </div>
-              <Button type="button" variant="destructive" size="icon" onClick={() => remove(index)} title="Remove Item" className="self-end">
+              <Button type="button" variant="destructive" size="icon" onClick={() => remove(index)} title="Remove Item" className="self-end h-9 w-9">
                 <Trash2 className="h-4 w-4" />
               </Button>
               <div className="col-span-full text-sm text-muted-foreground">
@@ -263,13 +262,13 @@ export default function AddEditInventoryOrderForm({
               </div>
             </div>
           ))}
-          {errors.items && typeof errors.items === 'object' && 'message' in errors.items && <p className="text-xs text-destructive mt-1">{errors.items.message}</p>}
+          {errors.items && typeof errors.items === 'object' && 'message' in errors.items && <p className="text-xs text-destructive mt-1">{errors.items.message as string}</p>}
 
           <Button type="button" variant="outline" onClick={() => append({ inventoryItemId: '', quantityOrdered: 1, costPerItem: 0 })}>
             <PlusCircle className="mr-2 h-4 w-4" /> Add Item to Order
           </Button>
         </div>
-        
+
         <div className="pt-4">
             <Label htmlFor="notes">Notes (Optional)</Label>
             <Textarea id="notes" {...register('notes')} />
@@ -279,7 +278,7 @@ export default function AddEditInventoryOrderForm({
           Grand Total: ${calculateTotalOrderCost().toFixed(2)}
         </div>
 
-      </CardContent>
+      </div>
       <DialogFooter className="p-4 border-t">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>Cancel</Button>
         <Button type="submit" disabled={isSubmitting}>

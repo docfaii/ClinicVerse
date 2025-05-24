@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -48,11 +49,11 @@ export default function DoctorNotesRefiner() {
   };
 
   return (
-    <div className="grid md:grid-cols-2 gap-8">
-      <Card className="shadow-xl">
+    <div className="grid md:grid-cols-2 gap-6">
+      <Card className="shadow-lg border">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-2xl">
-            <Sparkles className="h-6 w-6 text-primary" />
+          <CardTitle className="flex items-center gap-2 text-xl">
+            <Sparkles className="h-5 w-5 text-primary" />
             AI Doctor Notes Assistant
           </CardTitle>
           <CardDescription>Enter doctor's notes and patient history to get refined notes and suggested actions.</CardDescription>
@@ -60,7 +61,7 @@ export default function DoctorNotesRefiner() {
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
             <div>
-              <Label htmlFor="doctorNotes" className="flex items-center gap-1 mb-1">
+              <Label htmlFor="doctorNotes" className="flex items-center gap-1 mb-1 text-sm font-medium">
                 <FileText className="h-4 w-4" /> Doctor's Notes
               </Label>
               <Textarea
@@ -73,7 +74,7 @@ export default function DoctorNotesRefiner() {
               {errors.doctorNotes && <p className="mt-1 text-xs text-destructive">{errors.doctorNotes.message}</p>}
             </div>
             <div>
-              <Label htmlFor="patientHistory" className="flex items-center gap-1 mb-1">
+              <Label htmlFor="patientHistory" className="flex items-center gap-1 mb-1 text-sm font-medium">
                 <History className="h-4 w-4" /> Patient History (Optional)
               </Label>
               <Textarea
@@ -83,7 +84,7 @@ export default function DoctorNotesRefiner() {
                 className="min-h-[100px]"
               />
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 pt-2">
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading ? (
                   <>
@@ -103,9 +104,9 @@ export default function DoctorNotesRefiner() {
         </CardContent>
       </Card>
 
-      <Card className="shadow-xl">
+      <Card className="shadow-lg border">
         <CardHeader>
-          <CardTitle className="text-2xl">Refined Output</CardTitle>
+          <CardTitle className="text-xl">Refined Output</CardTitle>
           <CardDescription>View the AI-enhanced notes and suggestions below.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -116,26 +117,26 @@ export default function DoctorNotesRefiner() {
             </div>
           )}
           {!isLoading && !refinedResult && (
-             <div className="flex flex-col items-center justify-center h-full min-h-[200px] text-center text-muted-foreground">
-              <Sparkles className="h-12 w-12 mb-4 opacity-50" />
+             <div className="flex flex-col items-center justify-center h-full min-h-[200px] text-center text-muted-foreground p-4">
+              <Sparkles className="h-12 w-12 mb-4 opacity-30" />
               <p>Your refined notes and suggestions will appear here once processed.</p>
             </div>
           )}
           {refinedResult && (
             <>
               <div>
-                <h3 className="text-lg font-semibold mb-2 flex items-center gap-1">
+                <h3 className="text-lg font-semibold mb-2 flex items-center gap-1.5">
                   <FileText className="h-5 w-5 text-primary" /> Refined Notes
                 </h3>
-                <div className="prose prose-sm max-w-none p-3 bg-muted rounded-md whitespace-pre-wrap">
+                <div className="prose prose-sm max-w-none p-3 bg-muted/50 rounded-md whitespace-pre-wrap text-sm">
                   {refinedResult.refinedNotes}
                 </div>
               </div>
               <div>
-                <h3 className="text-lg font-semibold mb-2 flex items-center gap-1">
+                <h3 className="text-lg font-semibold mb-2 flex items-center gap-1.5">
                   <Sparkles className="h-5 w-5 text-primary" /> Suggested Actions
                 </h3>
-                <div className="prose prose-sm max-w-none p-3 bg-muted rounded-md whitespace-pre-wrap">
+                <div className="prose prose-sm max-w-none p-3 bg-muted/50 rounded-md whitespace-pre-wrap text-sm">
                   {refinedResult.suggestedActions}
                 </div>
               </div>

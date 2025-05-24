@@ -6,7 +6,6 @@ import { InvoiceStatus } from '@/types';
 import { Button } from '@/components/ui/button';
 import { DialogFooter }
 from '@/components/ui/dialog';
-import { CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -15,7 +14,7 @@ import { useForm, Controller, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useEffect, useState } from 'react';
-import { Link as LinkIcon, Loader2 } from 'lucide-react'; // Updated import
+import { Link as LinkIcon, Loader2 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 
@@ -25,8 +24,8 @@ const invoiceSchema = z.object({
   invoiceDate: z.string().refine((val) => !isNaN(Date.parse(val)), { message: 'Invalid invoice date.' }),
   dueDate: z.string().refine((val) => !isNaN(Date.parse(val)), { message: 'Invalid due date.' }),
   totalAmount: z.preprocess(
-    (val) => parseFloat(z.string().parse(val)),
-    z.number().positive({ message: 'Total amount must be a positive number.' })
+    (val) => parseFloat(z.string().parse(val) || "0"), // Ensure empty string becomes 0
+    z.number().min(0, { message: 'Total amount must be zero or a positive number.' }) // Allow 0
   ),
   itemsDescription: z.string().min(5, { message: 'Items description must be at least 5 characters.' }),
   notes: z.string().optional(),
@@ -50,7 +49,7 @@ export default function AddEditInvoiceForm({ invoice, providers, onSave, onCance
       invoiceNumber: invoice?.invoiceNumber || '',
       providerId: invoice?.providerId || '',
       invoiceDate: invoice ? new Date(invoice.invoiceDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-      dueDate: invoice ? new Date(invoice.dueDate).toISOString().split('T')[0] : new Date(new Date().setDate(new Date().getDate() + 30)).toISOString().split('T')[0], 
+      dueDate: invoice ? new Date(invoice.dueDate).toISOString().split('T')[0] : new Date(new Date().setDate(new Date().getDate() + 30)).toISOString().split('T')[0],
       totalAmount: invoice?.totalAmount || 0,
       itemsDescription: invoice?.itemsDescription || '',
       notes: invoice?.notes || '',
@@ -87,7 +86,7 @@ export default function AddEditInvoiceForm({ invoice, providers, onSave, onCance
   const onSubmit: SubmitHandler<InvoiceFormInputs> = async (data) => {
     setIsSubmitting(true);
     const processedData: SupplierInvoice = {
-      ...(invoice || { id: String(Date.now()), createdAt: new Date().toISOString(), payments: [] }), 
+      ...(invoice || { id: String(Date.now()), createdAt: new Date().toISOString(), payments: [] }),
       invoiceNumber: data.invoiceNumber,
       providerId: data.providerId,
       invoiceDate: new Date(data.invoiceDate).toISOString(),
@@ -96,7 +95,7 @@ export default function AddEditInvoiceForm({ invoice, providers, onSave, onCance
       itemsDescription: data.itemsDescription,
       notes: data.notes,
       status: data.status,
-      payments: invoice ? invoice.payments : [], 
+      payments: invoice ? invoice.payments : [],
       updatedAt: new Date().toISOString(),
     };
     try {
@@ -110,7 +109,7 @@ export default function AddEditInvoiceForm({ invoice, providers, onSave, onCance
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
-      <CardContent className="space-y-4 max-h-[60vh] overflow-y-auto p-4">
+      <div className="space-y-4 p-4 max-h-[70vh] overflow-y-auto">
         <div>
           <Label htmlFor="invoiceNumber">Invoice Number</Label>
           <Input id="invoiceNumber" {...register('invoiceNumber')} />
@@ -138,7 +137,7 @@ export default function AddEditInvoiceForm({ invoice, providers, onSave, onCance
           {errors.providerId && <p className="text-xs text-destructive mt-1">{errors.providerId.message}</p>}
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
                 <Label htmlFor="invoiceDate">Invoice Date</Label>
                 <Input id="invoiceDate" type="date" {...register('invoiceDate')} />
@@ -156,7 +155,7 @@ export default function AddEditInvoiceForm({ invoice, providers, onSave, onCance
           <Input id="totalAmount" type="number" step="0.01" {...register('totalAmount')} />
           {errors.totalAmount && <p className="text-xs text-destructive mt-1">{errors.totalAmount.message}</p>}
         </div>
-        
+
         <div>
           <Label htmlFor="itemsDescription">Items/Services Description</Label>
           <Textarea id="itemsDescription" {...register('itemsDescription')} placeholder="e.g., 10 boxes of masks, 5 bottles of anesthetic" />
@@ -188,7 +187,7 @@ export default function AddEditInvoiceForm({ invoice, providers, onSave, onCance
           />
           {errors.status && <p className="text-xs text-destructive mt-1">{errors.status.message}</p>}
         </div>
-        
+
         <div className="space-y-1 pt-2">
             <Label htmlFor="linkInventoryOrder">Link to Inventory Order</Label>
              <TooltipProvider>
@@ -209,7 +208,7 @@ export default function AddEditInvoiceForm({ invoice, providers, onSave, onCance
             </p>
         </div>
 
-      </CardContent>
+      </div>
       <DialogFooter className="p-4 border-t">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>Cancel</Button>
         <Button type="submit" disabled={isSubmitting}>

@@ -4,8 +4,7 @@
 import type { PatientVisit } from '@/types';
 import { VisitStatus, PaymentMode, LabWorkStatus } from '@/types';
 import { Button } from '@/components/ui/button';
-import { DialogFooter } from '@/components/ui/dialog'; 
-import { CardContent } from '@/components/ui/card';
+import { DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -25,8 +24,8 @@ const visitSchema = z.object({
   treatmentsPerformedStr: z.string().min(3, { message: 'At least one treatment must be listed.' }),
   clinicianNotes: z.string().optional(),
   totalBillAmount: z.preprocess(
-    (val) => parseFloat(z.string().parse(val)),
-    z.number().positive({ message: 'Total bill amount must be a positive number.' })
+    (val) => parseFloat(z.string().parse(val) || "0"), // Ensure empty string becomes 0
+    z.number().min(0, { message: 'Total bill amount must be zero or a positive number.' }) // Allow 0
   ),
   status: z.nativeEnum(VisitStatus),
   followUpRequired: z.boolean().optional().default(false),
@@ -48,7 +47,7 @@ type VisitFormInputs = z.infer<typeof visitSchema>;
 
 interface AddEditVisitFormProps {
   visit: PatientVisit | null;
-  onSave: (visitData: PatientVisit) => Promise<void> | void; // Can be async
+  onSave: (visitData: PatientVisit) => Promise<void> | void;
   onCancel: () => void;
 }
 
@@ -105,9 +104,9 @@ export default function AddEditVisitForm({ visit, onSave, onCancel }: AddEditVis
   const onSubmit: SubmitHandler<VisitFormInputs> = async (data) => {
     setIsSubmitting(true);
     const treatmentsPerformed = data.treatmentsPerformedStr.split(',').map(t => t.trim()).filter(t => t.length > 0);
-    
+
     const processedData: PatientVisit = {
-      ...(visit || { id: String(Date.now()), createdAt: new Date().toISOString(), paymentDetails: [], labWorkItems: [] }), 
+      ...(visit || { id: String(Date.now()), createdAt: new Date().toISOString(), paymentDetails: [], labWorkItems: [] }),
       patientName: data.patientName,
       patientId: data.patientId,
       date: new Date(data.date).toISOString(),
@@ -115,7 +114,7 @@ export default function AddEditVisitForm({ visit, onSave, onCancel }: AddEditVis
       treatmentsPerformed,
       clinicianNotes: data.clinicianNotes,
       totalBillAmount: data.totalBillAmount,
-      paymentDetails: visit ? visit.paymentDetails : [], 
+      paymentDetails: visit ? visit.paymentDetails : [],
       labWorkItems: visit ? visit.labWorkItems : [],
       status: data.status,
       followUpRequired: data.followUpRequired,
@@ -126,7 +125,6 @@ export default function AddEditVisitForm({ visit, onSave, onCancel }: AddEditVis
       await onSave(processedData);
     } catch (error) {
         console.error("Error saving visit:", error);
-        // Optionally show a toast message here for the error
     } finally {
         setIsSubmitting(false);
     }
@@ -134,7 +132,7 @@ export default function AddEditVisitForm({ visit, onSave, onCancel }: AddEditVis
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
-      <CardContent className="space-y-4 max-h-[60vh] overflow-y-auto p-4">
+      <div className="space-y-4 p-4 max-h-[65vh] overflow-y-auto">
         <div>
           <Label htmlFor="patientName">Patient Name</Label>
           <Input id="patientName" {...register('patientName')} />
@@ -174,7 +172,7 @@ export default function AddEditVisitForm({ visit, onSave, onCancel }: AddEditVis
             name="status"
             control={control}
             render={({ field }) => (
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
+              <Select onValueChange={field.onChange} value={field.value}>
                 <SelectTrigger id="status">
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
@@ -188,7 +186,7 @@ export default function AddEditVisitForm({ visit, onSave, onCancel }: AddEditVis
           />
           {errors.status && <p className="text-xs text-destructive mt-1">{errors.status.message}</p>}
         </div>
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-2 pt-2">
           <Controller
             name="followUpRequired"
             control={control}
@@ -200,7 +198,7 @@ export default function AddEditVisitForm({ visit, onSave, onCancel }: AddEditVis
               />
             )}
           />
-          <Label htmlFor="followUpRequired">Follow-up Required?</Label>
+          <Label htmlFor="followUpRequired" className="font-normal">Follow-up Required?</Label>
         </div>
         {followUpSelected && (
           <div>
@@ -209,7 +207,7 @@ export default function AddEditVisitForm({ visit, onSave, onCancel }: AddEditVis
             {errors.nextAppointmentDate && <p className="text-xs text-destructive mt-1">{errors.nextAppointmentDate.message}</p>}
           </div>
         )}
-      </CardContent>
+      </div>
       <DialogFooter className="p-4 border-t">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>Cancel</Button>
         <Button type="submit" disabled={isSubmitting}>

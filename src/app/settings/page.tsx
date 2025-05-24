@@ -8,16 +8,16 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription as DialogDescriptionComponent, DialogFooter as DialogFooterComponent } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DollarSign, Palette, ListChecks, UserCog, Bell, Trash2, PlusCircle, Tag, PaletteIcon, SmilePlus, CreditCard as CreditCardIcon, Stethoscope, Briefcase, FileText, BuildingIcon, Edit, UserPlus, Users, Loader2 } from "lucide-react";
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SketchPicker, type ColorResult } from 'react-color';
 import { ScrollArea } from "@/components/ui/scroll-area";
 import * as LucideIcons from 'lucide-react';
-import type { DropdownOptionDisplayItem, User, VisitStatus as VisitStatusEnum, InvoiceStatus as InvoiceStatusEnum, InventoryOrderStatus as InventoryOrderStatusEnum } from '@/types'; // Adjusted imports
-import { UserRole, UserStatus, VisitStatus, InvoiceStatus, InventoryOrderStatus } from '@/types'; // Value imports
+import type { DropdownOptionDisplayItem, User, VisitStatus as VisitStatusEnum, InvoiceStatus as InvoiceStatusEnum, InventoryOrderStatus as InventoryOrderStatusEnum } from '@/types';
+import { UserRole, UserStatus, VisitStatus, InvoiceStatus, InventoryOrderStatus } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { mockUsers as initialMockUsers } from '@/config/site';
 import { useToast } from "@/hooks/use-toast";
@@ -50,17 +50,17 @@ export const initialDropdownCategories: DropdownCategory[] = [
     newItemPlaceholder: 'New visit type',
   },
   {
-    id: 'visitStatuses', 
+    id: 'visitStatuses',
     title: 'Visit Statuses',
     description: 'Customize appearance of patient visit statuses.',
     icon: ListChecks,
     options: [
-      { id: VisitStatus.Scheduled, name: 'Scheduled', icon: 'CalendarDays', color: '#3498db', badgeStyle: 'outline' },
-      { id: VisitStatus.Completed, name: 'Completed', icon: 'CheckCircle2', color: '#2ecc71', badgeStyle: 'default' },
-      { id: VisitStatus.Cancelled, name: 'Cancelled', icon: 'XCircle', color: '#e74c3c', badgeStyle: 'destructive' },
-      { id: VisitStatus.PendingLabWork, name: 'Pending Lab Work', icon: 'FlaskConical', color: '#f1c40f', badgeStyle: 'secondary' },
-      { id: VisitStatus.AwaitingPayment, name: 'Awaiting Payment', icon: 'Hourglass', color: '#e67e22', badgeStyle: 'outline' },
-      { id: VisitStatus.FollowUpNeeded, name: 'Follow-up Needed', icon: 'Repeat', color: '#9b59b6', badgeStyle: 'secondary' },
+      { id: VisitStatus.Scheduled, name: 'Scheduled', icon: 'CalendarDays', color: 'hsl(var(--primary))', badgeStyle: 'outline' },
+      { id: VisitStatus.Completed, name: 'Completed', icon: 'CheckCircle2', color: 'hsl(var(--success))', badgeStyle: 'default' },
+      { id: VisitStatus.Cancelled, name: 'Cancelled', icon: 'XCircle', color: 'hsl(var(--destructive))', badgeStyle: 'destructive' },
+      { id: VisitStatus.PendingLabWork, name: 'Pending Lab Work', icon: 'FlaskConical', color: 'hsl(var(--warning))', badgeStyle: 'secondary' },
+      { id: VisitStatus.AwaitingPayment, name: 'Awaiting Payment', icon: 'Hourglass', color: 'hsl(var(--secondary-accent))', badgeStyle: 'outline' },
+      { id: VisitStatus.FollowUpNeeded, name: 'Follow-up Needed', icon: 'Repeat', color: '#9b59b6', badgeStyle: 'secondary' }, // Example custom color
     ],
     newItemPlaceholder: 'New visit status type',
   },
@@ -80,7 +80,7 @@ export const initialDropdownCategories: DropdownCategory[] = [
     id: 'treatmentTypes',
     title: 'Treatment Types',
     description: 'List specific treatments offered (e.g., Prophylaxis, Root Canal).',
-    icon: Stethoscope, 
+    icon: Stethoscope,
     options: [
         { id: 'tt1', name: 'Prophylaxis (Cleaning)', icon: 'Sparkles', color: '#1abc9c' },
         { id: 'tt2', name: 'Composite Filling', icon: 'Layers', color: '#34495e' },
@@ -112,10 +112,10 @@ export const initialDropdownCategories: DropdownCategory[] = [
     newItemPlaceholder: 'New lab name',
   },
   {
-    id: 'invoiceProviders', 
+    id: 'invoiceProviders',
     title: 'Invoice Providers / Suppliers',
     description: 'Manage list of suppliers or service providers for clinic invoices.',
-    icon: BuildingIcon, 
+    icon: BuildingIcon,
     options: [
         { id: 'prov1', name: 'Dental Supply Co.', icon: 'Truck', color: '#d35400' },
         { id: 'prov2', name: 'General Utilities Inc.', icon: 'Plug', color: '#c0392b' },
@@ -124,16 +124,16 @@ export const initialDropdownCategories: DropdownCategory[] = [
     newItemPlaceholder: 'New provider/supplier name',
   },
   {
-    id: 'invoiceStatuses', 
+    id: 'invoiceStatuses',
     title: 'Invoice Statuses',
     description: 'Customize appearance of supplier invoice statuses.',
     icon: FileText,
     options: [
       { id: InvoiceStatus.Draft, name: 'Draft', icon: 'FilePenLine', color: '#7f8c8d', badgeStyle: 'outline' },
-      { id: InvoiceStatus.Pending, name: 'Pending', icon: 'FileClock', color: '#3498db', badgeStyle: 'secondary' },
-      { id: InvoiceStatus.PartiallyPaid, name: 'Partially Paid', icon: 'PieChart', color: '#f1c40f', badgeStyle: 'secondary' },
-      { id: InvoiceStatus.Paid, name: 'Paid', icon: 'CheckCircle', color: '#2ecc71', badgeStyle: 'default' },
-      { id: InvoiceStatus.Overdue, name: 'Overdue', icon: 'CalendarX2', color: '#e74c3c', badgeStyle: 'destructive' },
+      { id: InvoiceStatus.Pending, name: 'Pending', icon: 'FileClock', color: 'hsl(var(--primary))', badgeStyle: 'secondary' },
+      { id: InvoiceStatus.PartiallyPaid, name: 'Partially Paid', icon: 'PieChart', color: 'hsl(var(--secondary-accent))', badgeStyle: 'secondary' },
+      { id: InvoiceStatus.Paid, name: 'Paid', icon: 'CheckCircle', color: 'hsl(var(--success))', badgeStyle: 'default' },
+      { id: InvoiceStatus.Overdue, name: 'Overdue', icon: 'CalendarX2', color: 'hsl(var(--destructive))', badgeStyle: 'destructive' },
       { id: InvoiceStatus.Cancelled, name: 'Cancelled', icon: 'FileX2', color: '#95a5a6', badgeStyle: 'outline' },
     ],
     newItemPlaceholder: 'New invoice status type',
@@ -145,10 +145,10 @@ export const initialDropdownCategories: DropdownCategory[] = [
     icon: ListChecks,
     options: [
       { id: InventoryOrderStatus.Draft, name: 'Draft', icon: 'Edit3', color: '#7f8c8d', badgeStyle: 'outline' },
-      { id: InventoryOrderStatus.Ordered, name: 'Ordered', icon: 'ShoppingCart', color: '#3498db', badgeStyle: 'secondary' },
-      { id: InventoryOrderStatus.PartiallyReceived, name: 'Partially Received', icon: 'Truck', color: '#f1c40f', badgeStyle: 'secondary' },
-      { id: InventoryOrderStatus.Received, name: 'Received', icon: 'Archive', color: '#2ecc71', badgeStyle: 'default' },
-      { id: InventoryOrderStatus.Cancelled, name: 'Cancelled', icon: 'Ban', color: '#e74c3c', badgeStyle: 'destructive' },
+      { id: InventoryOrderStatus.Ordered, name: 'Ordered', icon: 'ShoppingCart', color: 'hsl(var(--primary))', badgeStyle: 'secondary' },
+      { id: InventoryOrderStatus.PartiallyReceived, name: 'Partially Received', icon: 'Truck', color: 'hsl(var(--secondary-accent))', badgeStyle: 'secondary' },
+      { id: InventoryOrderStatus.Received, name: 'Received', icon: 'Archive', color: 'hsl(var(--success))', badgeStyle: 'default' },
+      { id: InventoryOrderStatus.Cancelled, name: 'Cancelled', icon: 'Ban', color: 'hsl(var(--destructive))', badgeStyle: 'destructive' },
     ],
     newItemPlaceholder: 'New inventory order status',
   },
@@ -158,7 +158,7 @@ const lucideIconNames = Object.keys(LucideIcons).filter(key => key !== 'createLu
 
 
 const userFormSchema = z.object({
-  id: z.string().optional(), 
+  id: z.string().optional(),
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
   email: z.string().email({ message: "Invalid email address." }),
   role: z.nativeEnum(UserRole),
@@ -174,7 +174,7 @@ export default function SettingsPage() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [dropdownCategories, setDropdownCategories] = useState<DropdownCategory[]>(initialDropdownCategories);
   const [newOptionInputs, setNewOptionInputs] = useState<Record<string, string>>({});
-  
+
   const [mounted, setMounted] = useState(false);
 
   const [managedUsers, setManagedUsers] = useState<User[]>([]);
@@ -187,7 +187,7 @@ export default function SettingsPage() {
   const { register: registerUserForm, handleSubmit: handleSubmitUserForm, control: controlUserForm, reset: resetUserForm, formState: { errors: userFormErrors } } = useForm<UserFormInputs>({
     resolver: zodResolver(userFormSchema),
   });
-  
+
   useEffect(() => {
     setMounted(true);
     setManagedUsers(Object.values(initialMockUsers));
@@ -239,11 +239,11 @@ export default function SettingsPage() {
     updatedCategories[categoryIndex].options = updatedCategories[categoryIndex].options.filter(opt => opt.id !== optionId);
     setDropdownCategories(updatedCategories);
   };
-  
+
   const handleOptionChange = (
-    categoryId: string, 
-    optionId: string, 
-    field: keyof DropdownOptionDisplayItem, 
+    categoryId: string,
+    optionId: string,
+    field: keyof DropdownOptionDisplayItem,
     value: string | undefined | keyof typeof LucideIcons
   ) => {
     if (!canManageGlobalSettings) return;
@@ -273,20 +273,20 @@ export default function SettingsPage() {
     setIsUserFormSubmitting(true);
     await new Promise(resolve => setTimeout(resolve, 500));
 
-    if (editingUser) { 
-      setManagedUsers(prevUsers => 
+    if (editingUser) {
+      setManagedUsers(prevUsers =>
         prevUsers.map(u => u.id === editingUser.id ? { ...u, ...data, status: data.status || UserStatus.Active } : u)
       );
       toast({ title: "User Updated", description: `${data.name}'s details have been updated.` });
       setIsEditUserDialogOpen(false);
-    } else { 
+    } else {
       const newUser: User = {
-        id: `user-${Date.now()}`, 
+        id: `user-${Date.now()}`,
         name: data.name,
         email: data.email,
         role: data.role,
         status: data.status || UserStatus.Active,
-        avatar: `https://placehold.co/100x100?text=${data.name.substring(0,2).toUpperCase()}`
+        avatar: `https://placehold.co/100x100.png?text=${data.name.substring(0,2).toUpperCase()}`
       };
       setManagedUsers(prevUsers => [newUser, ...prevUsers]);
       toast({ title: "User Invited", description: `${data.name} has been added.` });
@@ -318,22 +318,26 @@ export default function SettingsPage() {
 
   if (!mounted) {
     return (
-      <div className="space-y-8 max-w-4xl mx-auto p-4">
-        <div className="animate-pulse">
-          <div className="h-8 bg-muted rounded w-1/3 mb-2"></div>
-          <div className="h-4 bg-muted rounded w-1/2"></div>
+      <ScrollArea className="h-[calc(100vh-var(--header-height,4rem))]">
+        <div className="space-y-8 max-w-4xl mx-auto p-6">
+          <div className="animate-pulse">
+            <Skeleton className="h-8 w-1/3 mb-2 rounded" />
+            <Skeleton className="h-4 w-1/2 rounded" />
+          </div>
+          {[1,2,3,4].map(i => (
+              <Card key={i} className="shadow-lg animate-pulse">
+                  <CardHeader>
+                    <Skeleton className="h-6 w-1/4 mb-2 rounded" />
+                    <Skeleton className="h-4 w-1/2 rounded" />
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                      <Skeleton className="h-10 rounded" />
+                      <Skeleton className="h-10 rounded" />
+                  </CardContent>
+              </Card>
+          ))}
         </div>
-        {[1,2,3,4].map(i => (
-            <div key={i} className="shadow-lg rounded-lg p-6 bg-card animate-pulse">
-                <div className="h-6 bg-muted rounded w-1/4 mb-2"></div>
-                <div className="h-4 bg-muted rounded w-1/2 mb-4"></div>
-                <div className="space-y-4">
-                    <div className="h-10 bg-muted rounded"></div>
-                    <div className="h-10 bg-muted rounded"></div>
-                </div>
-            </div>
-        ))}
-      </div>
+      </ScrollArea>
     );
   }
 
@@ -381,37 +385,37 @@ export default function SettingsPage() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Name</TableHead>
-                      <TableHead>Email</TableHead>
+                      <TableHead className="hidden sm:table-cell">Email</TableHead>
                       <TableHead>Role</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                      <TableHead className="text-right w-[100px]">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {managedUsers.map((user) => (
                       <TableRow key={user.id}>
                         <TableCell className="font-medium">{user.name}</TableCell>
-                        <TableCell>{user.email}</TableCell>
+                        <TableCell className="hidden sm:table-cell">{user.email}</TableCell>
                         <TableCell>{user.role}</TableCell>
                         <TableCell>
                           <Badge variant={user.status === UserStatus.Active ? "default" : "outline"}
-                                 className={user.status === UserStatus.Active ? "bg-green-500/20 text-green-700 border-green-500" : "bg-yellow-500/20 text-yellow-700 border-yellow-500"}>
+                                 className={user.status === UserStatus.Active ? "bg-green-100 text-green-700 border-green-300 dark:bg-green-700/30 dark:text-green-300 dark:border-green-600" : "bg-yellow-100 text-yellow-700 border-yellow-300 dark:bg-yellow-700/30 dark:text-yellow-300 dark:border-yellow-600"}>
                             {user.status}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-right">
-                          <Button variant="ghost" size="icon" onClick={() => handleEditUser(user)} title="Edit User" disabled={!canManageGlobalSettings}>
+                        <TableCell className="text-right space-x-0">
+                          <Button variant="ghost" size="icon" onClick={() => handleEditUser(user)} title="Edit User" disabled={!canManageGlobalSettings} className="h-8 w-8">
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
+                          <Button
+                            variant="ghost"
+                            size="icon"
                             onClick={() => toggleUserStatus(user.id)}
                             title={user.status === UserStatus.Active ? "Deactivate User" : "Activate User"}
-                            className={user.status === UserStatus.Active ? "text-destructive hover:text-destructive" : "text-green-600 hover:text-green-600"}
-                            disabled={!canManageGlobalSettings}
+                            className={user.status === UserStatus.Active ? "text-destructive hover:text-destructive h-8 w-8" : "text-green-600 hover:text-green-600 h-8 w-8"}
+                            disabled={!canManageGlobalSettings || user.id === currentUser?.id} // Prevent self-deactivation
                           >
-                            <Trash2 className="h-4 w-4" /> 
+                            <Trash2 className="h-4 w-4" />
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -419,7 +423,7 @@ export default function SettingsPage() {
                   </TableBody>
                 </Table>
               ) : (
-                <p className="text-muted-foreground text-center">No users to display.</p>
+                <p className="text-muted-foreground text-center py-4">No users to display.</p>
               )}
             </CardContent>
           </Card>
@@ -448,7 +452,7 @@ export default function SettingsPage() {
             <p className="text-sm text-muted-foreground">Current currency: {currency}</p>
           </CardContent>
         </Card>
-        
+
         <Card className="shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Palette /> Visual Styles</CardTitle>
@@ -457,7 +461,7 @@ export default function SettingsPage() {
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
               <Label htmlFor="darkModeToggle">Dark Mode</Label>
-               <Switch id="darkModeToggle" disabled /> 
+               <Switch id="darkModeToggle" disabled />
                <p className="text-xs text-muted-foreground">Theme toggle coming soon.</p>
             </div>
           </CardContent>
@@ -489,7 +493,8 @@ export default function SettingsPage() {
                               <SelectTrigger className="w-[180px]">
                                 <SelectValue placeholder="Select icon" />
                               </SelectTrigger>
-                              <SelectContent className="max-h-60 overflow-y-auto">
+                              <SelectContent className="max-h-60">
+                                <ScrollArea className="h-[200px]">
                                 <SelectItem value=""><em>No Icon</em></SelectItem>
                                 {lucideIconNames.map(iconName => (
                                   <SelectItem key={iconName} value={iconName}>
@@ -498,18 +503,19 @@ export default function SettingsPage() {
                                     </div>
                                   </SelectItem>
                                 ))}
+                                </ScrollArea>
                               </SelectContent>
                             </Select>
                         </PopoverContent>
                       </Popover>
 
-                      <Input 
-                          value={option.name} 
+                      <Input
+                          value={option.name}
                           onChange={(e) => handleOptionChange(category.id, option.id, 'name', e.target.value)}
                           className="flex-grow h-8"
                           disabled={!canManageGlobalSettings}
                       />
-                      
+
                       <Popover>
                           <PopoverTrigger asChild disabled={!canManageGlobalSettings}>
                               <Button variant="outline" size="icon" className="h-8 w-8 p-0 border" style={{ backgroundColor: option.color || 'transparent' }} disabled={!canManageGlobalSettings}>
@@ -517,7 +523,7 @@ export default function SettingsPage() {
                               </Button>
                           </PopoverTrigger>
                           <PopoverContent className="w-auto p-0">
-                              <SketchPicker 
+                              <SketchPicker
                                   color={option.color || '#000000'}
                                   onChangeComplete={(color: ColorResult) => handleOptionChange(category.id, option.id, 'color', color.hex)}
                               />
@@ -542,7 +548,7 @@ export default function SettingsPage() {
 
                     </div>
                     {canManageGlobalSettings && (
-                      <Button variant="ghost" size="icon" onClick={() => handleDeleteOption(category.id, option.id)} className="text-destructive hover:text-destructive">
+                      <Button variant="ghost" size="icon" onClick={() => handleDeleteOption(category.id, option.id)} className="text-destructive hover:text-destructive h-8 w-8">
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     )}
@@ -552,13 +558,13 @@ export default function SettingsPage() {
               {canManageGlobalSettings && (
                 <>
                   <Separator />
-                  <div className="flex gap-2 mt-1 items-center">
+                  <div className="flex gap-2 mt-3 items-center">
                     <Input
                       id={`new-${category.id}`}
                       placeholder={category.newItemPlaceholder}
                       value={newOptionInputs[category.id] || ''}
                       onChange={(e) => handleNewOptionInputChange(category.id, e.target.value)}
-                      className="flex-1"
+                      className="flex-1 h-9"
                     />
                     <Button onClick={() => handleAddOption(category.id)} size="sm">
                       <PlusCircle className="mr-2 h-4 w-4" /> Add
@@ -569,7 +575,7 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
         ))}
-        
+
         <Card className="shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Bell /> Notifications</CardTitle>
@@ -577,9 +583,9 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent className="space-y-4">
              <div className="flex items-center justify-between">
-              <Label htmlFor="emailNotifications" className="flex flex-col">
+              <Label htmlFor="emailNotifications" className="flex flex-col space-y-1">
                 <span>Email Notifications</span>
-                <span className="text-xs text-muted-foreground">Receive important updates via email.</span>
+                <span className="text-xs font-normal text-muted-foreground">Receive important updates via email.</span>
               </Label>
               <Switch
                 id="emailNotifications"
@@ -589,9 +595,9 @@ export default function SettingsPage() {
             </div>
             <Separator />
             <div className="flex items-center justify-between">
-              <Label htmlFor="lowStockAlerts" className="flex flex-col">
+              <Label htmlFor="lowStockAlerts" className="flex flex-col space-y-1">
                 <span>Low Stock Alerts</span>
-                <span className="text-xs text-muted-foreground">Get notified when inventory items are running low.</span>
+                <span className="text-xs font-normal text-muted-foreground">Get notified when inventory items are running low.</span>
               </Label>
               <Switch id="lowStockAlerts" defaultChecked />
             </div>
@@ -600,16 +606,15 @@ export default function SettingsPage() {
       </div>
       </ScrollArea>
 
-      {/* Invite User Dialog */}
       <Dialog open={isInviteUserDialogOpen} onOpenChange={(isOpen) => { if (!isUserFormSubmitting) setIsInviteUserDialogOpen(isOpen); }}>
         <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
+          <DialogHeader className="p-6 pb-0">
             <DialogTitle>Invite New User</DialogTitle>
-            <DialogDescription>
+            <DialogDescriptionComponent className="pt-1">
               Enter the details for the new user. They will receive a (simulated) invitation.
-            </DialogDescription>
+            </DialogDescriptionComponent>
           </DialogHeader>
-          <form onSubmit={handleSubmitUserForm(onSaveUser)} className="grid gap-4 py-4">
+          <form onSubmit={handleSubmitUserForm(onSaveUser)} className="space-y-4 p-6 pt-2">
             <div>
               <Label htmlFor="invite-name">Full Name</Label>
               <Input id="invite-name" {...registerUserForm("name")} />
@@ -641,24 +646,23 @@ export default function SettingsPage() {
               />
                {userFormErrors.role && <p className="text-xs text-destructive mt-1">{userFormErrors.role.message}</p>}
             </div>
-            <DialogFooter>
+            <DialogFooterComponent className="pt-4 px-0 pb-0">
               <Button type="button" variant="outline" onClick={() => setIsInviteUserDialogOpen(false)} disabled={isUserFormSubmitting}>Cancel</Button>
               <Button type="submit" disabled={isUserFormSubmitting}>
                 {isUserFormSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Inviting...</> : 'Invite User'}
               </Button>
-            </DialogFooter>
+            </DialogFooterComponent>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* Edit User Dialog */}
       <Dialog open={isEditUserDialogOpen} onOpenChange={(isOpen) => { if (!isUserFormSubmitting) setIsEditUserDialogOpen(isOpen); }}>
         <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
+          <DialogHeader className="p-6 pb-0">
             <DialogTitle>Edit User: {editingUser?.name}</DialogTitle>
-            <DialogDescription>Update the user's role and status.</DialogDescription>
+            <DialogDescriptionComponent className="pt-1">Update the user's role and status.</DialogDescriptionComponent>
           </DialogHeader>
-          <form onSubmit={handleSubmitUserForm(onSaveUser)} className="grid gap-4 py-4">
+          <form onSubmit={handleSubmitUserForm(onSaveUser)} className="space-y-4 p-6 pt-2">
             <div>
               <Label htmlFor="edit-name">Full Name</Label>
               <Input id="edit-name" {...registerUserForm("name")} />
@@ -710,12 +714,12 @@ export default function SettingsPage() {
               />
               {userFormErrors.status && <p className="text-xs text-destructive mt-1">{userFormErrors.status.message}</p>}
             </div>
-            <DialogFooter>
+            <DialogFooterComponent className="pt-4 px-0 pb-0">
               <Button type="button" variant="outline" onClick={() => setIsEditUserDialogOpen(false)} disabled={isUserFormSubmitting}>Cancel</Button>
               <Button type="submit" disabled={isUserFormSubmitting}>
                 {isUserFormSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : 'Save Changes'}
               </Button>
-            </DialogFooter>
+            </DialogFooterComponent>
           </form>
         </DialogContent>
       </Dialog>

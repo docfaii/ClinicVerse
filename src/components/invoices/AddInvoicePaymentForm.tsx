@@ -3,7 +3,6 @@
 
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
-import { CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -18,7 +17,7 @@ import { Loader2 } from 'lucide-react';
 const paymentSchema = z.object({
   paymentDate: z.string().refine((val) => !isNaN(Date.parse(val)), { message: 'Invalid payment date.' }),
   amountPaid: z.preprocess(
-    (val) => parseFloat(z.string().parse(val)),
+    (val) => parseFloat(z.string().parse(val) || "0"), // Ensure empty string becomes 0
     z.number().positive({ message: 'Amount paid must be a positive number.' })
   ),
   paymentMode: z.nativeEnum(SupplierPaymentMode),
@@ -41,7 +40,7 @@ export default function AddInvoicePaymentForm({ onSave, onCancel, invoiceTotal, 
     resolver: zodResolver(paymentSchema),
     defaultValues: {
       paymentDate: new Date().toISOString().split('T')[0],
-      amountPaid: Math.max(0, currentBalance), 
+      amountPaid: Math.max(0, currentBalance),
       paymentMode: SupplierPaymentMode.BankTransfer,
       referenceNumber: '',
       notes: '',
@@ -59,9 +58,9 @@ export default function AddInvoicePaymentForm({ onSave, onCancel, invoiceTotal, 
     setIsSubmitting(true);
     try {
         await onSave(data);
-        reset({ 
+        reset({
           paymentDate: new Date().toISOString().split('T')[0],
-          amountPaid: 0, 
+          amountPaid: 0,
           paymentMode: SupplierPaymentMode.BankTransfer,
           referenceNumber: '',
           notes: '',
@@ -75,7 +74,7 @@ export default function AddInvoicePaymentForm({ onSave, onCancel, invoiceTotal, 
 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
-      <CardContent className="space-y-4 max-h-[60vh] overflow-y-auto p-4">
+      <div className="space-y-4 p-4 max-h-[65vh] overflow-y-auto">
         <div className="text-sm text-muted-foreground">
             Invoice Total: ${invoiceTotal.toFixed(2)} / Current Balance: ${currentBalance.toFixed(2)}
         </div>
@@ -127,7 +126,7 @@ export default function AddInvoicePaymentForm({ onSave, onCancel, invoiceTotal, 
           <Label htmlFor="notes">Notes (Optional)</Label>
           <Textarea id="notes" {...register('notes')} />
         </div>
-      </CardContent>
+      </div>
       <DialogFooter className="p-4 border-t">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>Cancel</Button>
         <Button type="submit" disabled={isSubmitting || amountPaidValue <=0 || amountPaidValue > invoiceTotal}>
