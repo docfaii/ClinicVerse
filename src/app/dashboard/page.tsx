@@ -4,35 +4,38 @@
 import DashboardCard from '@/components/dashboard/DashboardCard';
 import { useAuth } from '@/context/AuthContext';
 import { UserRole } from '@/types';
-import { Users, CreditCard, Archive, Activity, BarChart, Stethoscope, Bot, TrendingUp, PieChartIcon, LineChartIcon } from 'lucide-react';
+import { Users, CreditCard, Archive, Activity, BarChart, Stethoscope, Bot, TrendingUp, FileText, Settings, ShoppingCart, DollarSign } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import IncomeByTreatmentChart from '@/components/dashboard/charts/IncomeByTreatmentChart';
 import IncomeByPaymentModeChart from '@/components/dashboard/charts/IncomeByPaymentModeChart';
 import PatientVisitFlowChart from '@/components/dashboard/charts/PatientVisitFlowChart';
+import { Card } from '@/components/ui/card';
 
 export default function DashboardPage() {
   const { user } = useAuth();
 
   if (!user) {
-    return <div>Loading user data...</div>; // Or a skeleton loader
+    return <div>Loading user data...</div>;
   }
+
+  const kpiCardClass = "shadow-sm hover:shadow-md";
 
   const renderAdminDashboard = () => (
     <>
-      <DashboardCard title="User Management" icon={Users} description="Manage all users and roles." imageUrl="https://placehold.co/400x200" imageHint="team collaboration">
-        <Button asChild className="mt-4"><Link href="/settings">Go to Settings</Link></Button>
-      </DashboardCard>
-      <DashboardCard title="System Activity" icon={Activity} description="View overall system logs and activity." imageUrl="https://placehold.co/400x200" imageHint="data analytics" />
+      {/* KPIs Row 1 */}
+      <DashboardCard variant="kpi" title="Total Revenue" icon={DollarSign} value="$15,230" description="This Month" className={kpiCardClass}/>
+      <DashboardCard variant="kpi" title="Total Visits" icon={Users} value="125" description="This Month" className={kpiCardClass}/>
+      <DashboardCard variant="kpi" title="Ongoing Cases" icon={Activity} value="15" description="Active patient treatments" className={kpiCardClass}/>
+      <DashboardCard variant="kpi" title="Pending Lab Cases" icon={Stethoscope} value="8" description="Awaiting lab results" className={kpiCardClass}/>
       
-      {/* KPIs */}
-      <DashboardCard title="Total Revenue (Placeholder)" icon={TrendingUp} value="$15,230" description="This Month" imageUrl="https://placehold.co/400x200" imageHint="financial growth" />
-      <DashboardCard title="Total Visits (Placeholder)" icon={Users} value="125" description="This Month" imageUrl="https://placehold.co/400x200" imageHint="patient crowd" />
-      <DashboardCard title="Ongoing Cases (Placeholder)" icon={Activity} value="15" description="Active patient treatments" imageUrl="https://placehold.co/400x200" imageHint="medical folder" />
-      <DashboardCard title="Pending Lab Cases (Placeholder)" icon={Stethoscope} value="8" description="Awaiting lab results" imageUrl="https://placehold.co/400x200" imageHint="lab test" />
-      <DashboardCard title="Outstanding Payments (Placeholder)" icon={CreditCard} value="$2,500" description="Total due from patients" imageUrl="https://placehold.co/400x200" imageHint="payment reminder" />
+      {/* KPIs Row 2 */}
+      <DashboardCard variant="kpi" title="Outstanding Payments" icon={CreditCard} value="$2,500" description="Total due from patients" className={kpiCardClass}/>
+      <DashboardCard variant="kpi" title="New Patients" icon={Users} value="7" description="This Month" className={kpiCardClass}/>
+      <DashboardCard variant="kpi" title="Upcoming Appointments" icon={Stethoscope} value="22" description="Next 7 days" className={kpiCardClass}/>
+      <DashboardCard variant="kpi" title="Inventory Alerts" icon={Archive} value="3 Low Stock" description="Items needing reorder" className={kpiCardClass}/>
 
-      {/* Charts - Full Width for Admin/Manager */}
+      {/* Charts - Full Width */}
       <div className="col-span-full lg:col-span-2 xl:col-span-2">
         <IncomeByTreatmentChart />
       </div>
@@ -42,20 +45,24 @@ export default function DashboardPage() {
       <div className="col-span-full">
         <PatientVisitFlowChart />
       </div>
+
+      {/* Action Cards */}
+      <DashboardCard title="User Management" icon={Users} description="Manage all users and roles." variant="action">
+        <Button asChild className="mt-auto w-full"><Link href="/settings">Go to Settings</Link></Button>
+      </DashboardCard>
+      <DashboardCard title="System Activity" icon={Activity} description="View overall system logs and activity." variant="action" />
     </>
   );
 
   const renderManagerDashboard = () => (
     <>
-      <DashboardCard title="Total Expenses" icon={CreditCard} value="$1,250.75" description="This month" imageUrl="https://placehold.co/400x200" imageHint="expense report" />
-      <DashboardCard title="Inventory Alerts" icon={Archive} value="3 Low Stock Items" description="Needs reordering" imageUrl="https://placehold.co/400x200" imageHint="medical supplies" />
-      <DashboardCard title="Pending Approvals" icon={Activity} value="2 Requests" description="Expense reports" imageUrl="https://placehold.co/400x200" imageHint="documents approval" />
-      
-      {/* KPIs for Manager */}
-       <DashboardCard title="Total Revenue (Placeholder)" icon={TrendingUp} value="$15,230" description="This Month" imageUrl="https://placehold.co/400x200" imageHint="financial growth" />
-      <DashboardCard title="Outstanding Payments (Placeholder)" icon={CreditCard} value="$2,500" description="Total due from patients" imageUrl="https://placehold.co/400x200" imageHint="payment reminder" />
+      {/* KPIs Row 1 */}
+      <DashboardCard variant="kpi" title="Total Revenue" icon={DollarSign} value="$15,230" description="This Month" className={kpiCardClass}/>
+      <DashboardCard variant="kpi" title="Total Expenses" icon={CreditCard} value="$1,250.75" description="This month" className={kpiCardClass}/>
+      <DashboardCard variant="kpi" title="Outstanding Payments" icon={CreditCard} value="$2,500" description="Due from patients" className={kpiCardClass}/>
+      <DashboardCard variant="kpi" title="Inventory Alerts" icon={Archive} value="3 Low Stock" description="Needs reordering" className={kpiCardClass}/>
 
-      {/* Charts - Full Width for Admin/Manager */}
+      {/* Charts - Full Width */}
       <div className="col-span-full lg:col-span-2">
         <IncomeByTreatmentChart />
       </div>
@@ -65,34 +72,62 @@ export default function DashboardPage() {
        <div className="col-span-full">
         <PatientVisitFlowChart />
       </div>
+
+      {/* Action Cards */}
+      <DashboardCard title="Manage Expenses" icon={CreditCard} description="Track and categorize clinic expenses." variant="action">
+         <Button asChild className="mt-auto w-full"><Link href="/expenses">Go to Expenses</Link></Button>
+      </DashboardCard>
+      <DashboardCard title="Manage Inventory" icon={ShoppingCart} description="Oversee stock levels and orders." variant="action">
+         <Button asChild className="mt-auto w-full"><Link href="/inventory">Go to Inventory</Link></Button>
+      </DashboardCard>
+      <DashboardCard title="Supplier Invoices" icon={FileText} description="Manage payments to suppliers." variant="action">
+         <Button asChild className="mt-auto w-full"><Link href="/invoices">Go to Invoices</Link></Button>
+      </DashboardCard>
     </>
   );
 
   const renderDentistDashboard = () => (
     <>
-      <DashboardCard title="Today's Appointments" icon={Users} value="5 Scheduled" description="2 Pending, 3 Completed" imageUrl="https://placehold.co/400x200" imageHint="calendar schedule" />
-      <DashboardCard title="Recent Patient Notes" icon={Stethoscope} description="Quick access to latest patient records." imageUrl="https://placehold.co/400x200" imageHint="medical records" >
-         <Button asChild className="mt-4"><Link href="/patients">View Patients</Link></Button>
-      </DashboardCard>
-      <DashboardCard title="AI Assistant" icon={Bot} description="Refine notes and get treatment suggestions." imageUrl="https://placehold.co/400x200" imageHint="artificial intelligence">
-        <Button asChild className="mt-4"><Link href="/ai-assistant">Use AI Assistant</Link></Button>
-      </DashboardCard>
-      <DashboardCard title="Pending Lab Cases (Placeholder)" icon={Stethoscope} value="3" description="Awaiting lab results for your patients" imageUrl="https://placehold.co/400x200" imageHint="lab test" />
+      {/* KPIs Row 1 */}
+      <DashboardCard variant="kpi" title="Today's Appointments" icon={Users} value="5 Scheduled" description="2 Pending, 3 Completed" className={kpiCardClass}/>
+      <DashboardCard variant="kpi" title="Pending Lab Cases" icon={Stethoscope} value="3" description="Awaiting results for your patients" className={kpiCardClass}/>
+      <DashboardCard variant="kpi" title="Follow-ups Due" icon={Activity} value="7" description="Patients needing follow-up" className={kpiCardClass}/>
+       <DashboardCard variant="kpi" title="Unread Messages" icon={Bot} value="2" description="From AI Assistant / Team" className={kpiCardClass}/>
+
+
       <div className="col-span-full md:col-span-2 lg:col-span-3 xl:col-span-4">
         <PatientVisitFlowChart />
       </div>
+      
+      {/* Action Cards */}
+      <DashboardCard title="Patient Visits" icon={Users} description="Access and manage patient records and visits." variant="action">
+         <Button asChild className="mt-auto w-full"><Link href="/patients">View Patients</Link></Button>
+      </DashboardCard>
+      <DashboardCard title="AI Assistant" icon={Bot} description="Refine notes and get treatment suggestions." variant="action">
+        <Button asChild className="mt-auto w-full"><Link href="/ai-assistant">Use AI Assistant</Link></Button>
+      </DashboardCard>
     </>
   );
 
   const renderReceptionistDashboard = () => (
     <>
-      <DashboardCard title="Today's Schedule" icon={Users} value="10 Appointments" description="Manage check-ins and patient flow." imageUrl="https://placehold.co/400x200" imageHint="reception desk" />
-      <DashboardCard title="New Patient Registrations" icon={Users} value="2 New Today" description="Ensure all forms are complete." imageUrl="https://placehold.co/400x200" imageHint="patient form" />
-      <DashboardCard title="Pending Check-ins" icon={Activity} value="1 Patient Waiting" description="Front desk notifications." imageUrl="https://placehold.co/400x200" imageHint="waiting room" />
-       <DashboardCard title="Total Visits Today (Placeholder)" icon={Users} value="8" description="Checked-in and completed" imageUrl="https://placehold.co/400x200" imageHint="busy clinic" />
+      {/* KPIs Row 1 */}
+      <DashboardCard variant="kpi" title="Today's Schedule" icon={Users} value="10 Appointments" description="Manage check-ins and flow." className={kpiCardClass}/>
+      <DashboardCard variant="kpi" title="New Patient Registrations" icon={Users} value="2 New Today" description="Ensure forms are complete." className={kpiCardClass}/>
+      <DashboardCard variant="kpi" title="Pending Check-ins" icon={Activity} value="1 Patient Waiting" description="Front desk notifications." className={kpiCardClass}/>
+      <DashboardCard variant="kpi" title="Total Visits Today" icon={Users} value="8" description="Checked-in & completed" className={kpiCardClass}/>
+
       <div className="col-span-full md:col-span-2 lg:col-span-3 xl:col-span-4">
         <PatientVisitFlowChart />
       </div>
+      
+      {/* Action Cards */}
+       <DashboardCard title="Patient Visits" icon={Users} description="Manage appointments and patient check-ins." variant="action">
+         <Button asChild className="mt-auto w-full"><Link href="/patients">Manage Visits</Link></Button>
+      </DashboardCard>
+       <DashboardCard title="Quick Add Patient" icon={Users} description="Register a new patient quickly." variant="action">
+         <Button asChild className="mt-auto w-full"><Link href="/patients?action=add">Add Patient</Link></Button>
+      </DashboardCard>
     </>
   );
 
@@ -113,12 +148,17 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-        {/* Quick Stats / KPIs could go here as well or replace the welcome message */}
+      <div className="flex flex-col space-y-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Dashboard</h1>
+          <p className="text-sm text-muted-foreground">
+            Welcome back, {user.name}! Here&apos;s what&apos;s happening in your clinic today.
+          </p>
+        </div>
+        {/* Add any global dashboard actions here if needed, e.g., date range selector */}
       </div>
-      <p className="text-muted-foreground">Welcome back, {user.name}! Here's what's happening.</p>
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      
+      <div className="grid gap-4 md:gap-6 lg:gap-8 sm:grid-cols-2 lg:grid-cols-4">
         {getDashboardContent()}
       </div>
     </div>

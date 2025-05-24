@@ -1,90 +1,123 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 200 17% 94%; /* Light gray #ECF0F1 */
-    --foreground: 210 29% 24%; /* Dark gray #2c3e50 */
+    --background: 210 40% 98%; /* Very light cool gray */
+    --foreground: 210 25% 25%; /* Dark, desaturated gray */
 
-    --card: 0 0% 100%; /* Default white card */
-    --card-foreground: 210 29% 24%; /* Dark gray #2c3e50 for card text */
+    --card: 0 0% 100%; /* White */
+    --card-foreground: 210 25% 25%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 210 29% 24%;
+    --popover-foreground: 210 25% 25%;
 
-    --primary: 207 66% 53%; /* Deep sky blue #3498DB */
-    --primary-foreground: 0 0% 100%; /* White text on primary */
+    --primary: 200 65% 50%; /* Sophisticated, desaturated blue */
+    --primary-foreground: 0 0% 100%; /* White */
 
-    --secondary: 200 17% 88%; /* A slightly darker shade of background for secondary elements */
-    --secondary-foreground: 210 29% 24%;
+    --secondary: 210 40% 92%; /* Slightly darker than main bg for subtle contrast */
+    --secondary-foreground: 210 25% 35%; /* Slightly darker text for secondary elements */
 
-    --muted: 200 17% 80%;
-    --muted-foreground: 210 20% 45%;
+    --muted: 210 30% 88%; /* Lighter gray for muted elements */
+    --muted-foreground: 210 20% 45%; /* Muted text */
 
-    --accent: 145 63% 49%; /* Emerald green #2ECC71 */
-    --accent-foreground: 0 0% 100%; /* White text on accent */
+    --accent: 200 65% 50%; /* Using primary as main accent */
+    --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
+    --secondary-accent: 35 70% 55%; /* Muted amber */
+    --secondary-accent-foreground: 210 25% 25%;
 
-    --border: 200 17% 85%; /* Border color derived from background */
-    --input: 200 17% 85%; /* Input border */
-    --ring: 207 66% 53%; /* Ring color same as primary */
+    --destructive: 0 75% 55%; /* Clear but not overly aggressive red */
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 145 63% 42%; /* Calmer green */
+    --success-foreground: 0 0% 100%;
+
+    --warning: 45 90% 50%; /* Clear amber */
+    --warning-foreground: 210 25% 25%;
+
+    --border: 210 30% 90%; /* Very light, subtle gray */
+    --input: 210 30% 90%;
+    --ring: 200 65% 50%; /* Match primary accent */
 
     --radius: 0.5rem;
+
+    /* Chart colors - derived from new palette */
+    --chart-1: 200 65% 50%; /* Primary */
+    --chart-2: 35 70% 55%;  /* Secondary Accent */
+    --chart-3: 145 50% 55%; /* A variant of success green */
+    --chart-4: 25 80% 60%;  /* A warm tone */
+    --chart-5: 220 50% 60%; /* A cooler tone */
 
     /* Sidebar specific colors */
     --sidebar-background: 0 0% 100%; /* White sidebar */
-    --sidebar-foreground: 210 29% 24%; /* Dark gray text */
-    --sidebar-primary: 207 66% 53%; /* Deep sky blue */
+    --sidebar-foreground: 210 25% 25%; /* Dark gray text */
+    --sidebar-primary: 200 65% 50%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 200 17% 92%; /* Light accent for hover on sidebar items */
-    --sidebar-accent-foreground: 207 66% 53%; /* Primary color for text on accent */
-    --sidebar-border: 200 17% 85%;
-    --sidebar-ring: 207 66% 53%;
+    --sidebar-accent: 210 40% 95%; /* Very light accent for hover on sidebar items */
+    --sidebar-accent-foreground: 200 65% 50%; /* Primary color for text on accent */
+    --sidebar-border: 210 30% 90%;
+    --sidebar-ring: 200 65% 50%;
   }
 
   .dark {
-    --background: 220 13% 12%; 
-    --foreground: 200 17% 94%; 
+    --background: 220 15% 10%; /* Darker, slightly desaturated */
+    --foreground: 210 30% 90%; /* Lighter gray */
 
-    --card: 220 13% 18%;
-    --card-foreground: 200 17% 94%;
+    --card: 220 15% 15%; /* Slightly lighter than bg */
+    --card-foreground: 210 30% 90%;
 
-    --popover: 220 13% 12%;
-    --popover-foreground: 200 17% 94%;
+    --popover: 220 15% 12%;
+    --popover-foreground: 210 30% 90%;
 
-    --primary: 207 66% 53%; 
+    --primary: 200 60% 55%; /* Adjusted for dark mode visibility */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 13% 25%;
-    --secondary-foreground: 200 17% 94%;
+    --secondary: 220 15% 20%;
+    --secondary-foreground: 210 30% 80%;
 
-    --muted: 220 13% 25%;
-    --muted-foreground: 200 17% 60%;
+    --muted: 220 15% 22%;
+    --muted-foreground: 210 25% 65%;
 
-    --accent: 145 63% 49%; 
+    --accent: 200 60% 55%;
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 98%;
+    --secondary-accent: 35 65% 60%; /* Adjusted amber for dark */
+    --secondary-accent-foreground: 210 30% 90%;
 
-    --border: 220 13% 25%;
-    --input: 220 13% 25%;
-    --ring: 207 66% 53%;
+    --destructive: 0 65% 50%; /* Adjusted red for dark */
+    --destructive-foreground: 0 0% 100%;
+    
+    --success: 145 58% 48%; /* Adjusted green for dark */
+    --success-foreground: 0 0% 100%;
+
+    --warning: 45 80% 55%; /* Adjusted amber for dark */
+    --warning-foreground: 210 30% 90%;
+
+    --border: 220 15% 25%;
+    --input: 220 15% 25%;
+    --ring: 200 60% 55%;
     
     --radius: 0.5rem;
 
+    /* Chart colors - dark mode */
+    --chart-1: 200 60% 55%;
+    --chart-2: 35 65% 60%;
+    --chart-3: 145 45% 60%;
+    --chart-4: 25 70% 65%;
+    --chart-5: 220 45% 65%;
+
     /* Dark Sidebar */
-    --sidebar-background: 220 13% 15%;
-    --sidebar-foreground: 200 17% 94%;
-    --sidebar-primary: 207 66% 53%;
+    --sidebar-background: 220 15% 12%;
+    --sidebar-foreground: 210 30% 90%;
+    --sidebar-primary: 200 60% 55%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 13% 22%;
-    --sidebar-accent-foreground: 207 66% 53%;
-    --sidebar-border: 220 13% 25%;
-    --sidebar-ring: 207 66% 53%;
+    --sidebar-accent: 220 15% 20%;
+    --sidebar-accent-foreground: 200 60% 55%;
+    --sidebar-border: 220 15% 25%;
+    --sidebar-ring: 200 60% 55%;
   }
 }
 
