@@ -60,7 +60,7 @@ export const initialDropdownCategories: DropdownCategory[] = [
       { id: VisitStatus.Cancelled, name: 'Cancelled', icon: 'XCircle', color: 'hsl(var(--destructive))', badgeStyle: 'destructive' },
       { id: VisitStatus.PendingLabWork, name: 'Pending Lab Work', icon: 'FlaskConical', color: 'hsl(var(--warning))', badgeStyle: 'secondary' },
       { id: VisitStatus.AwaitingPayment, name: 'Awaiting Payment', icon: 'Hourglass', color: 'hsl(var(--secondary-accent))', badgeStyle: 'outline' },
-      { id: VisitStatus.FollowUpNeeded, name: 'Follow-up Needed', icon: 'Repeat', color: '#9b59b6', badgeStyle: 'secondary' }, // Example custom color
+      { id: VisitStatus.FollowUpNeeded, name: 'Follow-up Needed', icon: 'Repeat', color: '#9b59b6', badgeStyle: 'secondary' },
     ],
     newItemPlaceholder: 'New visit status type',
   },
@@ -271,29 +271,34 @@ export default function SettingsPage() {
 
   const onSaveUser: SubmitHandler<UserFormInputs> = async (data) => {
     setIsUserFormSubmitting(true);
-    await new Promise(resolve => setTimeout(resolve, 500));
+    try {
+        await new Promise(resolve => setTimeout(resolve, 500)); // Simulate API call
 
-    if (editingUser) {
-      setManagedUsers(prevUsers =>
-        prevUsers.map(u => u.id === editingUser.id ? { ...u, ...data, status: data.status || UserStatus.Active } : u)
-      );
-      toast({ title: "User Updated", description: `${data.name}'s details have been updated.` });
-      setIsEditUserDialogOpen(false);
-    } else {
-      const newUser: User = {
-        id: `user-${Date.now()}`,
-        name: data.name,
-        email: data.email,
-        role: data.role,
-        status: data.status || UserStatus.Active,
-        avatar: `https://placehold.co/100x100.png?text=${data.name.substring(0,2).toUpperCase()}`
-      };
-      setManagedUsers(prevUsers => [newUser, ...prevUsers]);
-      toast({ title: "User Invited", description: `${data.name} has been added.` });
-      setIsInviteUserDialogOpen(false);
+        if (editingUser) {
+        setManagedUsers(prevUsers =>
+            prevUsers.map(u => u.id === editingUser.id ? { ...u, ...data, status: data.status || UserStatus.Active } : u)
+        );
+        toast({ title: "User Updated", description: `${data.name}'s details have been updated.` });
+        setIsEditUserDialogOpen(false);
+        } else {
+        const newUser: User = {
+            id: `user-${Date.now()}`,
+            name: data.name,
+            email: data.email,
+            role: data.role,
+            status: data.status || UserStatus.Active,
+            avatar: `https://placehold.co/100x100.png?text=${data.name.substring(0,2).toUpperCase()}`
+        };
+        setManagedUsers(prevUsers => [newUser, ...prevUsers]);
+        toast({ title: "User Invited", description: `${data.name} has been added.` });
+        setIsInviteUserDialogOpen(false);
+        }
+        setEditingUser(null);
+    } catch (error) {
+        toast({ title: "Error", description: "Failed to save user.", variant: "destructive"});
+    } finally {
+        setIsUserFormSubmitting(false);
     }
-    setEditingUser(null);
-    setIsUserFormSubmitting(false);
   };
 
   const toggleUserStatus = (userId: string) => {
@@ -319,20 +324,20 @@ export default function SettingsPage() {
   if (!mounted) {
     return (
       <ScrollArea className="h-[calc(100vh-var(--header-height,4rem))]">
-        <div className="space-y-8 max-w-4xl mx-auto p-6">
+        <div className="space-y-8 max-w-4xl mx-auto p-4 md:p-6">
           <div className="animate-pulse">
-            <Skeleton className="h-8 w-1/3 mb-2 rounded" />
-            <Skeleton className="h-4 w-1/2 rounded" />
+            <Skeleton className="h-8 w-1/3 mb-2 rounded-md" />
+            <Skeleton className="h-4 w-1/2 rounded-md" />
           </div>
           {[1,2,3,4].map(i => (
               <Card key={i} className="shadow-lg animate-pulse">
                   <CardHeader>
-                    <Skeleton className="h-6 w-1/4 mb-2 rounded" />
-                    <Skeleton className="h-4 w-1/2 rounded" />
+                    <Skeleton className="h-6 w-1/4 mb-2 rounded-md" />
+                    <Skeleton className="h-4 w-1/2 rounded-md" />
                   </CardHeader>
-                  <CardContent className="space-y-4">
-                      <Skeleton className="h-10 rounded" />
-                      <Skeleton className="h-10 rounded" />
+                  <CardContent className="space-y-4 pt-4">
+                      <Skeleton className="h-10 rounded-md" />
+                      <Skeleton className="h-10 rounded-md" />
                   </CardContent>
               </Card>
           ))}
@@ -344,18 +349,18 @@ export default function SettingsPage() {
   return (
     <>
       <ScrollArea className="h-[calc(100vh-var(--header-height,4rem))]">
-      <div className="space-y-8 max-w-4xl mx-auto p-6">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+      <div className="space-y-8 max-w-4xl mx-auto p-4 md:p-6">
+        <div className="mb-8">
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Settings</h1>
           <p className="text-muted-foreground">Manage your clinic's preferences and configurations.</p>
         </div>
 
-        <Card className="shadow-lg">
+        <Card className="shadow-lg border">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><UserCog /> Account Settings</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-xl"><UserCog /> Account Settings</CardTitle>
             <CardDescription>Update your personal information and account preferences.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 pt-4">
             <div>
               <Label htmlFor="profileName">Full Name</Label>
               <Input id="profileName" defaultValue={currentUser?.name || "User"} />
@@ -369,23 +374,24 @@ export default function SettingsPage() {
         </Card>
 
         {isSuperAdmin && (
-          <Card className="shadow-lg">
-            <CardHeader className="flex flex-row items-center justify-between">
+          <Card className="shadow-lg border">
+            <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
               <div>
-                <CardTitle className="flex items-center gap-2"><Users /> User Management</CardTitle>
+                <CardTitle className="flex items-center gap-2 text-xl"><Users /> User Management</CardTitle>
                 <CardDescription>Manage users, roles, and statuses within your clinic.</CardDescription>
               </div>
-              <Button onClick={handleInviteUser} size="sm" disabled={!canManageGlobalSettings}>
+              <Button onClick={handleInviteUser} size="sm" disabled={!canManageGlobalSettings} className="w-full sm:w-auto mt-2 sm:mt-0">
                 <UserPlus className="mr-2 h-4 w-4" /> Invite New User
               </Button>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-4">
               {managedUsers.length > 0 ? (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead className="hidden sm:table-cell">Email</TableHead>
+                      <TableHead className="min-w-[150px]">Name</TableHead>
+                      <TableHead className="hidden sm:table-cell min-w-[200px]">Email</TableHead>
                       <TableHead>Role</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right w-[100px]">Actions</TableHead>
@@ -399,7 +405,7 @@ export default function SettingsPage() {
                         <TableCell>{user.role}</TableCell>
                         <TableCell>
                           <Badge variant={user.status === UserStatus.Active ? "default" : "outline"}
-                                 className={user.status === UserStatus.Active ? "bg-green-100 text-green-700 border-green-300 dark:bg-green-700/30 dark:text-green-300 dark:border-green-600" : "bg-yellow-100 text-yellow-700 border-yellow-300 dark:bg-yellow-700/30 dark:text-yellow-300 dark:border-yellow-600"}>
+                                 className={user.status === UserStatus.Active ? "bg-success/20 text-success-foreground border-success" : "bg-muted text-muted-foreground border-border"}>
                             {user.status}
                           </Badge>
                         </TableCell>
@@ -413,7 +419,7 @@ export default function SettingsPage() {
                             onClick={() => toggleUserStatus(user.id)}
                             title={user.status === UserStatus.Active ? "Deactivate User" : "Activate User"}
                             className={user.status === UserStatus.Active ? "text-destructive hover:text-destructive h-8 w-8" : "text-green-600 hover:text-green-600 h-8 w-8"}
-                            disabled={!canManageGlobalSettings || user.id === currentUser?.id} // Prevent self-deactivation
+                            disabled={!canManageGlobalSettings || user.id === currentUser?.id} 
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -422,6 +428,7 @@ export default function SettingsPage() {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               ) : (
                 <p className="text-muted-foreground text-center py-4">No users to display.</p>
               )}
@@ -429,12 +436,12 @@ export default function SettingsPage() {
           </Card>
         )}
 
-        <Card className="shadow-lg">
+        <Card className="shadow-lg border">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><DollarSign /> Currency Settings</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-xl"><DollarSign /> Currency Settings</CardTitle>
             <CardDescription>Choose the default currency for financial transactions.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 pt-4">
             <div>
               <Label htmlFor="currency">Default Currency</Label>
               <Select value={currency} onValueChange={setCurrency} disabled={!canManageGlobalSettings}>
@@ -453,12 +460,12 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="shadow-lg">
+        <Card className="shadow-lg border">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Palette /> Visual Styles</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-xl"><Palette /> Visual Styles</CardTitle>
             <CardDescription>Customize the look and feel of the application.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 pt-4">
             <div className="flex items-center justify-between">
               <Label htmlFor="darkModeToggle">Dark Mode</Label>
                <Switch id="darkModeToggle" disabled />
@@ -468,20 +475,20 @@ export default function SettingsPage() {
         </Card>
 
         {dropdownCategories.map((category) => (
-          <Card key={category.id} className="shadow-lg">
+          <Card key={category.id} className="shadow-lg border">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><category.icon /> {category.title}</CardTitle>
+              <CardTitle className="flex items-center gap-2 text-xl"><category.icon /> {category.title}</CardTitle>
               <CardDescription>{category.description}</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <ul className="space-y-3">
+            <CardContent className="space-y-6 pt-4">
+              <ul className="space-y-4">
                 {category.options.map((option) => (
-                  <li key={option.id} className="flex items-center justify-between p-3 border rounded-md hover:bg-muted/50">
-                    <div className="flex items-center gap-3 flex-grow">
+                  <li key={option.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 border rounded-md hover:bg-muted/50">
+                    <div className="flex items-center gap-3 flex-grow w-full sm:w-auto">
                       <Popover>
                         <PopoverTrigger asChild disabled={!canManageGlobalSettings}>
                           <Button variant="ghost" size="sm" className="p-1 h-auto" disabled={!canManageGlobalSettings}>
-                            {renderLucideIcon(option.icon, { style: { color: option.color || 'hsl(var(--foreground))' } })}
+                            {renderLucideIcon(option.icon, { style: { color: option.color || 'hsl(var(--foreground))' }, className:"h-5 w-5" })}
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0">
@@ -490,7 +497,7 @@ export default function SettingsPage() {
                               onValueChange={(value) => handleOptionChange(category.id, option.id, 'icon', value as keyof typeof LucideIcons)}
                               disabled={!canManageGlobalSettings}
                             >
-                              <SelectTrigger className="w-[180px]">
+                              <SelectTrigger className="w-[200px]">
                                 <SelectValue placeholder="Select icon" />
                               </SelectTrigger>
                               <SelectContent className="max-h-60">
@@ -512,14 +519,15 @@ export default function SettingsPage() {
                       <Input
                           value={option.name}
                           onChange={(e) => handleOptionChange(category.id, option.id, 'name', e.target.value)}
-                          className="flex-grow h-8"
+                          className="flex-grow h-9 text-sm"
                           disabled={!canManageGlobalSettings}
                       />
-
+                    </div>
+                    <div className="flex items-center gap-2 w-full sm:w-auto justify-end sm:justify-start pt-2 sm:pt-0">
                       <Popover>
                           <PopoverTrigger asChild disabled={!canManageGlobalSettings}>
-                              <Button variant="outline" size="icon" className="h-8 w-8 p-0 border" style={{ backgroundColor: option.color || 'transparent' }} disabled={!canManageGlobalSettings}>
-                                  <PaletteIcon className="h-4 w-4" style={{ color: option.color ? 'white' : 'hsl(var(--foreground))'}}/>
+                              <Button variant="outline" size="icon" className="h-9 w-9 p-0 border" style={{ backgroundColor: option.color || 'transparent' }} disabled={!canManageGlobalSettings}>
+                                  <PaletteIcon className="h-4 w-4" style={{ color: option.color ? (option.color.startsWith('#') && parseInt(option.color.substring(1,3), 16) < 128 ? 'white' : 'hsl(var(--foreground))') : 'hsl(var(--foreground))'}}/>
                               </Button>
                           </PopoverTrigger>
                           <PopoverContent className="w-auto p-0">
@@ -535,7 +543,7 @@ export default function SettingsPage() {
                           onValueChange={(value) => handleOptionChange(category.id, option.id, 'badgeStyle', value)}
                           disabled={!canManageGlobalSettings}
                         >
-                          <SelectTrigger className="w-[120px] h-8">
+                          <SelectTrigger className="w-[130px] h-9 text-sm">
                             <SelectValue placeholder="Style" />
                           </SelectTrigger>
                           <SelectContent>
@@ -545,29 +553,29 @@ export default function SettingsPage() {
                             <SelectItem value="destructive">Destructive</SelectItem>
                           </SelectContent>
                         </Select>
-
+                    
+                        {canManageGlobalSettings && (
+                        <Button variant="ghost" size="icon" onClick={() => handleDeleteOption(category.id, option.id)} className="text-destructive hover:text-destructive h-9 w-9">
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                        )}
                     </div>
-                    {canManageGlobalSettings && (
-                      <Button variant="ghost" size="icon" onClick={() => handleDeleteOption(category.id, option.id)} className="text-destructive hover:text-destructive h-8 w-8">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
                   </li>
                 ))}
               </ul>
               {canManageGlobalSettings && (
                 <>
-                  <Separator />
-                  <div className="flex gap-2 mt-3 items-center">
+                  <Separator className="my-4" />
+                  <div className="flex flex-col sm:flex-row gap-2 items-start sm:items-center">
                     <Input
                       id={`new-${category.id}`}
                       placeholder={category.newItemPlaceholder}
                       value={newOptionInputs[category.id] || ''}
                       onChange={(e) => handleNewOptionInputChange(category.id, e.target.value)}
-                      className="flex-1 h-9"
+                      className="flex-1 h-9 text-sm"
                     />
-                    <Button onClick={() => handleAddOption(category.id)} size="sm">
-                      <PlusCircle className="mr-2 h-4 w-4" /> Add
+                    <Button onClick={() => handleAddOption(category.id)} size="sm" className="w-full sm:w-auto">
+                      <PlusCircle className="mr-2 h-4 w-4" /> Add Option
                     </Button>
                   </div>
                 </>
@@ -576,14 +584,14 @@ export default function SettingsPage() {
           </Card>
         ))}
 
-        <Card className="shadow-lg">
+        <Card className="shadow-lg border">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Bell /> Notifications</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-xl"><Bell /> Notifications</CardTitle>
             <CardDescription>Manage your notification preferences.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-             <div className="flex items-center justify-between">
-              <Label htmlFor="emailNotifications" className="flex flex-col space-y-1">
+          <CardContent className="space-y-6 pt-4">
+             <div className="flex items-center justify-between p-3 border rounded-md">
+              <Label htmlFor="emailNotifications" className="flex flex-col space-y-1 cursor-pointer">
                 <span>Email Notifications</span>
                 <span className="text-xs font-normal text-muted-foreground">Receive important updates via email.</span>
               </Label>
@@ -594,8 +602,8 @@ export default function SettingsPage() {
               />
             </div>
             <Separator />
-            <div className="flex items-center justify-between">
-              <Label htmlFor="lowStockAlerts" className="flex flex-col space-y-1">
+            <div className="flex items-center justify-between p-3 border rounded-md">
+              <Label htmlFor="lowStockAlerts" className="flex flex-col space-y-1 cursor-pointer">
                 <span>Low Stock Alerts</span>
                 <span className="text-xs font-normal text-muted-foreground">Get notified when inventory items are running low.</span>
               </Label>
@@ -606,15 +614,16 @@ export default function SettingsPage() {
       </div>
       </ScrollArea>
 
+      {/* Invite User Dialog */}
       <Dialog open={isInviteUserDialogOpen} onOpenChange={(isOpen) => { if (!isUserFormSubmitting) setIsInviteUserDialogOpen(isOpen); }}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader className="p-6 pb-0">
+        <DialogContent className="sm:max-w-[425px] p-0">
+          <DialogHeader className="p-6 pb-2">
             <DialogTitle>Invite New User</DialogTitle>
             <DialogDescriptionComponent className="pt-1">
               Enter the details for the new user. They will receive a (simulated) invitation.
             </DialogDescriptionComponent>
           </DialogHeader>
-          <form onSubmit={handleSubmitUserForm(onSaveUser)} className="space-y-4 p-6 pt-2">
+          <form onSubmit={handleSubmitUserForm(onSaveUser)} className="space-y-4 px-6 pb-6 pt-2">
             <div>
               <Label htmlFor="invite-name">Full Name</Label>
               <Input id="invite-name" {...registerUserForm("name")} />
@@ -656,13 +665,14 @@ export default function SettingsPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Edit User Dialog */}
       <Dialog open={isEditUserDialogOpen} onOpenChange={(isOpen) => { if (!isUserFormSubmitting) setIsEditUserDialogOpen(isOpen); }}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader className="p-6 pb-0">
+        <DialogContent className="sm:max-w-[425px] p-0">
+          <DialogHeader className="p-6 pb-2">
             <DialogTitle>Edit User: {editingUser?.name}</DialogTitle>
             <DialogDescriptionComponent className="pt-1">Update the user's role and status.</DialogDescriptionComponent>
           </DialogHeader>
-          <form onSubmit={handleSubmitUserForm(onSaveUser)} className="space-y-4 p-6 pt-2">
+          <form onSubmit={handleSubmitUserForm(onSaveUser)} className="space-y-4 px-6 pb-6 pt-2">
             <div>
               <Label htmlFor="edit-name">Full Name</Label>
               <Input id="edit-name" {...registerUserForm("name")} />
@@ -726,3 +736,5 @@ export default function SettingsPage() {
     </>
   );
 }
+
+    

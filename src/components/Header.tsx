@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -39,23 +40,23 @@ export default function AppHeader() {
       </div>
       <Link href="/dashboard" className="flex items-center gap-2 text-lg font-semibold md:text-base">
         <Stethoscope className="h-6 w-6 text-primary" />
-        <span className="font-bold">{siteConfig.name}</span>
+        <span className="font-bold text-foreground">{siteConfig.name}</span>
       </Link>
       
       <div className="ml-auto flex items-center gap-2 md:gap-4">
         {availableQuickAddItems.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-1">
+              <Button variant="outline" size="sm" className="gap-1 h-9">
                 <PlusCircle className="h-4 w-4" />
                 <span className="hidden sm:inline">Quick Add</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="bg-popover text-popover-foreground">
               <DropdownMenuLabel>Create New</DropdownMenuLabel>
               <DropdownMenuSeparator />
               {availableQuickAddItems.map((item: NavItem) => (
-                <DropdownMenuItem key={item.href} asChild>
+                <DropdownMenuItem key={item.href} asChild className="focus:bg-accent focus:text-accent-foreground">
                   <Link href={item.href} className="flex items-center gap-2">
                     <item.icon className="h-4 w-4" />
                     {item.label}
@@ -79,18 +80,18 @@ export default function AppHeader() {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="relative h-9 w-9 rounded-full">
                 <Avatar className="h-9 w-9">
-                  <AvatarImage src={user.avatar || `https://placehold.co/100x100?text=${getInitials(user.name)}`} alt={user.name} data-ai-hint="profile avatar" />
+                  <AvatarImage src={user.avatar || `https://placehold.co/100x100.png?text=${getInitials(user.name)}`} alt={user.name || 'User Avatar'} data-ai-hint="profile avatar" />
                   <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
                 </Avatar>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="bg-popover text-popover-foreground">
               <DropdownMenuLabel>
                 <div className="font-medium">{user.name}</div>
                 <div className="text-xs text-muted-foreground">{user.email}</div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
+              <DropdownMenuItem asChild className="focus:bg-accent focus:text-accent-foreground">
                 <Link href="/settings" className="flex items-center gap-2">
                   <Settings className="h-4 w-4" />
                   Settings
@@ -108,3 +109,5 @@ export default function AppHeader() {
     </header>
   );
 }
+
+    
