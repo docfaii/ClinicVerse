@@ -20,7 +20,7 @@ export interface User {
   email: string;
   role: UserRole;
   avatar?: string;
-  status?: UserStatus; // Added for Phase 4
+  status?: UserStatus;
 }
 
 export interface NavItem {
@@ -29,10 +29,9 @@ export interface NavItem {
   icon: LucideIcon;
   roles: UserRole[];
   subItems?: NavItem[];
-  isQuickAdd?: boolean; // To identify items for the Quick Add menu
+  isQuickAdd?: boolean;
 }
 
-// Patient Visit Management Enums and Interfaces
 export enum VisitStatus {
   Scheduled = 'Scheduled',
   Completed = 'Completed',
@@ -42,7 +41,7 @@ export enum VisitStatus {
   FollowUpNeeded = 'Follow-up Needed',
 }
 
-export enum PaymentMode { // For patient payments
+export enum PaymentMode {
   Cash = 'Cash',
   Card = 'Card',
   Insurance = 'Insurance',
@@ -64,7 +63,7 @@ export interface PaymentDetail {
   amountPaid: number;
   paymentMode: PaymentMode;
   transactionId?: string;
-  paymentDate: string; // ISO date string
+  paymentDate: string;
   notes?: string;
 }
 
@@ -72,9 +71,9 @@ export interface LabWorkItem {
   id: string;
   labName: string;
   itemName: string;
-  sentDate: string; // ISO date string
-  expectedReturnDate?: string; // ISO date string
-  receivedDate?: string; // ISO date string
+  sentDate: string;
+  expectedReturnDate?: string;
+  receivedDate?: string;
   status: LabWorkStatus;
   notes?: string;
   cost?: number;
@@ -84,23 +83,22 @@ export interface PatientVisit {
   id: string;
   patientName: string;
   patientId?: string;
-  date: string; // ISO date string
+  date: string;
   reason: string;
   treatmentsPerformed: string[];
   clinicianNotes?: string;
-  aiRefinedNotes?: string;
-  aiSuggestedActions?: string;
+  aiRefinedNotes?: string; // Retained for clarity if old data used this
+  aiSuggestedActions?: string; // New field for AI suggestions
   paymentDetails: PaymentDetail[];
   totalBillAmount: number;
   labWorkItems: LabWorkItem[];
   status: VisitStatus;
   followUpRequired?: boolean;
-  nextAppointmentDate?: string; // ISO date string
-  createdAt: string; // ISO date string
-  updatedAt: string; // ISO date string
+  nextAppointmentDate?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
-// For settings page dropdown customization
 export type DropdownOptionDisplayItem = {
   id: string;
   name: string;
@@ -109,7 +107,6 @@ export type DropdownOptionDisplayItem = {
   badgeStyle?: 'default' | 'outline' | 'destructive' | 'secondary';
 };
 
-// Supplier Invoice Management Enums and Interfaces
 export enum InvoiceStatus {
   Draft = 'Draft',
   Pending = 'Pending',
@@ -122,14 +119,14 @@ export enum InvoiceStatus {
 export enum SupplierPaymentMode {
   BankTransfer = 'Bank Transfer',
   Cheque = 'Cheque',
-  CreditCard = 'Credit Card (Clinic)', // Clinic's card used for payment
+  CreditCard = 'Credit Card (Clinic)',
   Cash = 'Cash',
   Other = 'Other',
 }
 
 export interface SupplierInvoicePayment {
   id: string;
-  paymentDate: string; // ISO date string
+  paymentDate: string;
   amountPaid: number;
   paymentMode: SupplierPaymentMode;
   referenceNumber?: string;
@@ -139,20 +136,19 @@ export interface SupplierInvoicePayment {
 export interface SupplierInvoice {
   id: string;
   invoiceNumber: string;
-  providerId: string; // Links to a DropdownOptionDisplayItem id for invoiceProviders
-  providerName?: string; // Denormalized for display convenience
-  invoiceDate: string; // ISO date string
-  dueDate: string; // ISO date string
+  providerId: string;
+  providerName?: string;
+  invoiceDate: string;
+  dueDate: string;
   totalAmount: number;
-  itemsDescription: string; // General description of items/services
+  itemsDescription: string;
   notes?: string;
   status: InvoiceStatus;
   payments: SupplierInvoicePayment[];
-  createdAt: string; // ISO date string
-  updatedAt: string; // ISO date string;
+  createdAt: string;
+  updatedAt: string;
 }
 
-// Inventory Management (including Orders)
 export interface InventoryItem {
   id: string;
   name: string;
@@ -162,7 +158,6 @@ export interface InventoryItem {
   lowStockThreshold: number;
   imageUrl: string;
   imageHint: string;
-  // Potentially add: supplierId, costPrice if items are always from one supplier or have a standard cost
 }
 
 export enum InventoryOrderStatus {
@@ -174,27 +169,27 @@ export enum InventoryOrderStatus {
 }
 
 export interface InventoryOrderItem {
-  id: string; // Unique ID for this line item in the order
-  inventoryItemId: string; // FK to InventoryItem.id
-  itemName: string; // Denormalized for display in order details
+  id: string;
+  inventoryItemId: string;
+  itemName: string;
   quantityOrdered: number;
   costPerItem: number;
-  quantityReceived: number; // Tracks how many have been received for this line item
+  quantityReceived: number;
 }
 
 export interface InventoryOrder {
   id: string;
-  orderNumber: string; // e.g., PO-2024-001
-  supplierId: string; // FK to DropdownOptionDisplayItem.id from 'invoiceProviders' category (re-using for suppliers)
-  supplierName?: string; // Denormalized for display
-  orderDate: string; // ISO date string
-  expectedDeliveryDate?: string; // ISO date string
-  receivedDate?: string; // ISO date string (for fully received orders)
+  orderNumber: string;
+  supplierId: string;
+  supplierName?: string;
+  orderDate: string;
+  expectedDeliveryDate?: string;
+  receivedDate?: string;
   status: InventoryOrderStatus;
   items: InventoryOrderItem[];
-  totalCost: number; // Calculated: sum of (quantityOrdered * costPerItem) for all items
+  totalCost: number;
   notes?: string;
-  linkedInvoiceId?: string; // Optional FK to SupplierInvoice.id
-  createdAt: string; // ISO date string
-  updatedAt: string; // ISO date string
+  linkedInvoiceId?: string;
+  createdAt: string;
+  updatedAt: string;
 }

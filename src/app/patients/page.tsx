@@ -2,12 +2,12 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { Card, CardTitle, CardHeader, CardContent, CardFooter, CardDescription } from "@/components/ui/card";
+import { Card, CardTitle, CardHeader, CardContent, CardFooter as CardFooterComponent, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription as DialogDescriptionComponent } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PlusCircle, Users, Search, ListFilter, AlertTriangle, CalendarCheck2, FlaskConical } from "lucide-react";
+import { PlusCircle, Users, Search, ListFilter, AlertTriangle, CalendarCheck2, FlaskConical, Edit, Trash2 } from "lucide-react";
 import type { PatientVisit, PaymentDetail, LabWorkItem } from "@/types";
 import { VisitStatus, PaymentMode, LabWorkStatus, UserRole } from "@/types";
 import AddEditVisitForm from "@/components/patients/AddEditVisitForm";
@@ -15,6 +15,8 @@ import PatientVisitsTable from "@/components/patients/PatientVisitsTable";
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/AuthContext';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+
 
 export const calculateTotalPaid = (payments: PaymentDetail[] | undefined): number => {
   if (!payments) return 0;
@@ -70,6 +72,7 @@ export default function PatientsPage() {
       reason: "Annual Check-up & Cleaning",
       treatmentsPerformed: ["Prophylaxis", "Bitewing X-Rays"],
       clinicianNotes: "Patient reports no issues. Gums healthy. Advised regular flossing.",
+      aiSuggestedActions: "Consider fluoride treatment if patient is high risk for caries.",
       paymentDetails: [{ id: "pd1", amountPaid: 150, paymentMode: PaymentMode.Card, paymentDate: new Date().toISOString() }],
       totalBillAmount: 150,
       labWorkItems: [],
@@ -178,29 +181,26 @@ export default function PatientsPage() {
     }
   };
 
-  const handleSaveVisit = (visitData: PatientVisit) => {
-    return new Promise<void>((resolve) => {
-      setTimeout(() => {
-        if (editingVisit) {
-          setVisits(prev => prev.map(v => (v.id === visitData.id ? { ...visitData, updatedAt: new Date().toISOString() } : v)));
-          toast({ title: "Visit Updated", description: `Visit for ${visitData.patientName} has been updated.`});
-        } else {
-          const newVisitWithId: PatientVisit = {
-            ...visitData,
-            id: String(Date.now()),
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            paymentDetails: visitData.paymentDetails || [],
-            labWorkItems: visitData.labWorkItems || [],
-          };
-          setVisits(prev => [newVisitWithId, ...prev]);
-          toast({ title: "Visit Added", description: `New visit for ${visitData.patientName} has been added.`});
-        }
-        setEditingVisit(null);
-        setIsAddEditVisitDialogOpen(false);
-        resolve();
-      }, 500);
-    });
+  const handleSaveVisit = async (visitData: PatientVisit) => {
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 500));
+    if (editingVisit) {
+      setVisits(prev => prev.map(v => (v.id === visitData.id ? { ...visitData, updatedAt: new Date().toISOString() } : v)));
+      toast({ title: "Visit Updated", description: `Visit for ${visitData.patientName} has been updated.`});
+    } else {
+      const newVisitWithId: PatientVisit = {
+        ...visitData,
+        id: String(Date.now()),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        paymentDetails: visitData.paymentDetails || [],
+        labWorkItems: visitData.labWorkItems || [],
+      };
+      setVisits(prev => [newVisitWithId, ...prev]);
+      toast({ title: "Visit Added", description: `New visit for ${visitData.patientName} has been added.`});
+    }
+    setEditingVisit(null);
+    setIsAddEditVisitDialogOpen(false);
   };
 
   const handleSort = (key: keyof PatientVisit | 'paymentStatus' | 'labWorkSummary') => {
@@ -214,8 +214,8 @@ export default function PatientsPage() {
 
   const handleViewChange = (value: string) => {
     setActiveView(value as ActiveView);
-    setCurrentPage(1);
-    setSearchTerm('');
+    setCurrentPage(1); // Reset to first page on view change
+    // Keep searchTerm as is, user might want to search within the new view
   };
 
   const filteredAndSortedVisits = useMemo(() => {
@@ -239,6 +239,7 @@ export default function PatientsPage() {
         break;
       case 'all':
       default:
+        // No additional view-specific filtering
         break;
     }
 
@@ -297,59 +298,60 @@ export default function PatientsPage() {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <div className="flex-1">
-            <Skeleton className="h-8 w-1/3 mb-1 rounded" />
-            <Skeleton className="h-4 w-1/2 rounded" />
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Patient Visits</h1>
+            <CardDescription className="text-muted-foreground mt-1">Manage and track all patient interactions and records.</CardDescription>
           </div>
           {canAddVisit && <Skeleton className="h-10 w-36 rounded-md" />}
         </div>
-        <Card className="shadow-lg animate-pulse">
-          <CardHeader>
-            <Skeleton className="h-10 w-full rounded-md" /> {/* TabsList placeholder */}
-            <div className="flex items-center gap-2 mt-4">
-              <Search className="h-5 w-5 text-muted-foreground" />
-              <Skeleton className="h-9 w-full max-w-sm rounded-md" /> {/* Search input placeholder */}
-            </div>
-          </CardHeader>
-          <CardContent className="p-0">
-            <div className="space-y-2 p-4">
-               {/* Skeleton Table */}
-              <div className="hidden md:flex justify-between py-2 border-b">
-                  {[...Array(7)].map((_, i) => <Skeleton key={i} className="h-6 flex-1 mx-1" />)}
-                  <Skeleton className="h-6 w-[80px] mx-1" />
-              </div>
-              {[...Array(ITEMS_PER_PAGE)].map((_, i) => (
-                  <div key={i} className="flex items-center space-x-2 md:space-x-4 p-2 md:p-4 border-b">
-                      <Skeleton className="h-10 w-10 rounded-full" />
-                      <Skeleton className="h-4 flex-1" />
-                      <Skeleton className="h-4 flex-1 hidden sm:block" />
-                      <Skeleton className="h-4 flex-1 hidden md:block" />
-                      <Skeleton className="h-4 flex-1 hidden md:block" />
-                      <Skeleton className="h-4 flex-1" />
-                      <Skeleton className="h-4 flex-1 hidden lg:block" />
-                      <div className="flex gap-1 w-[80px] justify-end">
-                          <Skeleton className="h-8 w-8 rounded-md" />
-                          <Skeleton className="h-8 w-8 rounded-md" />
-                      </div>
-                  </div>
-              ))}
-            </div>
-          </CardContent>
-          <CardFooter className="border-t px-4 py-3 md:px-6 md:py-4">
-            <div className="flex items-center justify-between w-full">
-                <Skeleton className="h-4 w-1/4" />
-                <div className="flex gap-2">
-                    <Skeleton className="h-9 w-20 rounded-md" />
-                    <Skeleton className="h-9 w-20 rounded-md" />
+        <Card className="shadow-lg animate-pulse border">
+            <CardHeader className="border-b px-4 py-3 md:px-6 md:py-4">
+                <Skeleton className="h-10 w-full rounded-md" /> {/* TabsList placeholder */}
+                <div className="flex items-center gap-2 mt-4">
+                    <Search className="h-5 w-5 text-muted-foreground" />
+                    <Skeleton className="h-9 w-full max-w-sm rounded-md" /> {/* Search input placeholder */}
                 </div>
-            </div>
-          </CardFooter>
+            </CardHeader>
+            <CardContent className="p-0">
+                <div className="space-y-2 p-4">
+                    <div className="hidden md:flex justify-between py-2 border-b">
+                        <Skeleton className="h-6 w-[80px]" />
+                        {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-6 flex-1 mx-1" />)}
+                        <Skeleton className="h-6 w-[80px] mx-1" />
+                    </div>
+                    {[...Array(ITEMS_PER_PAGE)].map((_, i) => (
+                        <div key={i} className="flex items-center space-x-2 md:space-x-4 p-2 md:p-4 border-b">
+                            <Skeleton className="h-10 w-10 rounded-full" />
+                            <Skeleton className="h-4 flex-1" />
+                            <Skeleton className="h-4 flex-1 hidden sm:table-cell" />
+                            <Skeleton className="h-4 flex-1 hidden md:table-cell" />
+                            <Skeleton className="h-4 flex-1 hidden md:table-cell" />
+                            <Skeleton className="h-4 flex-1" />
+                            <Skeleton className="h-4 flex-1 hidden lg:table-cell" />
+                            <div className="flex gap-1 w-[80px] justify-end">
+                                <Skeleton className="h-8 w-8 rounded-md" />
+                                <Skeleton className="h-8 w-8 rounded-md" />
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </CardContent>
+            <CardFooterComponent className="border-t px-4 py-3 md:px-6 md:py-4">
+                <div className="flex items-center justify-between w-full">
+                    <Skeleton className="h-4 w-1/4" />
+                    <div className="flex gap-2">
+                        <Skeleton className="h-9 w-20 rounded-md" />
+                        <Skeleton className="h-9 w-20 rounded-md" />
+                    </div>
+                </div>
+            </CardFooterComponent>
         </Card>
       </div>
     );
   }
 
   return (
+    <TooltipProvider>
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
@@ -404,12 +406,11 @@ export default function PatientsPage() {
               onSort={handleSort}
             />
           ) : (
-            <div className="text-center p-8 min-h-[200px] flex flex-col items-center justify-center">
+            <div className="text-center p-8 min-h-[200px] flex flex-col items-center justify-center border-2 border-dashed border-muted rounded-b-lg">
               <Users className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
               <CardTitle className="text-xl mb-2">No Patient Visits Found</CardTitle>
               <CardDescription className="text-muted-foreground mb-4">
-                {searchTerm || activeView !== 'all' ? "Try adjusting your search or filter criteria, or " : "Start by "}
-                {canAddVisit ? "adding a new patient visit record." : "check back later."}
+                {searchTerm || activeView !== 'all' ? "No visits match your current filters." : "No patient visits have been recorded yet."}
               </CardDescription>
               {canAddVisit && !searchTerm && activeView === 'all' && (
                 <Button onClick={handleAddVisit}>
@@ -421,7 +422,7 @@ export default function PatientsPage() {
         </CardContent>
 
         {paginatedVisits.length > 0 && totalPages > 1 && (
-          <CardFooter className="border-t px-4 py-3 md:px-6 md:py-4">
+          <CardFooterComponent className="border-t px-4 py-3 md:px-6 md:py-4">
             <div className="flex items-center justify-between w-full">
                 <p className="text-sm text-muted-foreground">
                   Page {currentPage} of {totalPages}
@@ -448,13 +449,13 @@ export default function PatientsPage() {
              <p className="text-xs text-muted-foreground text-center mt-2 w-full">
                 Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, filteredAndSortedVisits.length)} of {filteredAndSortedVisits.length} visits.
              </p>
-          </CardFooter>
+          </CardFooterComponent>
         )}
       </Card>
 
       <Dialog open={isAddEditVisitDialogOpen} onOpenChange={(isOpen) => {
         if (!isAddEditVisitDialogOpen && isOpen) {
-          // Dialog is opening, reset if needed, or rely on useEffect in form
+          // Dialog is opening
         } else if (isAddEditVisitDialogOpen && !isOpen) {
           // Dialog is closing
           setEditingVisit(null);
@@ -479,5 +480,6 @@ export default function PatientsPage() {
         </DialogContent>
       </Dialog>
     </div>
+    </TooltipProvider>
   );
 }
