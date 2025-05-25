@@ -2,7 +2,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Stethoscope, PlusCircle, User as UserIcon, LogOut, Settings, Moon, Sun } from 'lucide-react';
+import { Stethoscope, PlusCircle, Settings, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/context/AuthContext';
-import { siteConfig, quickAddItems, navMenuItems } from '@/config/site';
+import { siteConfig, quickAddItems } from '@/config/site';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import type { NavItem } from '@/types';
 import { useEffect, useState } from 'react';
@@ -22,7 +22,6 @@ import { useEffect, useState } from 'react';
 export default function AppHeader() {
   const { user, logout } = useAuth();
   const [mounted, setMounted] = useState(false);
-  // const { theme, setTheme } = useTheme(); // Assuming useTheme is available for dark mode toggle
 
   useEffect(() => setMounted(true), []);
 
@@ -43,7 +42,7 @@ export default function AppHeader() {
         <span className="font-bold text-foreground">{siteConfig.name}</span>
       </Link>
       
-      <div className="ml-auto flex items-center gap-2 md:gap-4">
+      <div className="ml-auto flex items-center gap-2 md:gap-3"> {/* Adjusted gap slightly */}
         {availableQuickAddItems.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -52,13 +51,13 @@ export default function AppHeader() {
                 <span className="hidden sm:inline">Quick Add</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="bg-popover text-popover-foreground">
+            <DropdownMenuContent align="end" className="bg-popover text-popover-foreground w-56"> {/* Added w-56 for consistent width */}
               <DropdownMenuLabel>Create New</DropdownMenuLabel>
               <DropdownMenuSeparator />
               {availableQuickAddItems.map((item: NavItem) => (
                 <DropdownMenuItem key={item.href} asChild className="focus:bg-accent focus:text-accent-foreground">
                   <Link href={item.href} className="flex items-center gap-2">
-                    <item.icon className="h-4 w-4" />
+                    <item.icon className="h-4 w-4 text-muted-foreground" />
                     {item.label}
                   </Link>
                 </DropdownMenuItem>
@@ -67,33 +66,31 @@ export default function AppHeader() {
           </DropdownMenu>
         )}
 
-        {/* Dark Mode Toggle Placeholder - requires a theme provider like next-themes */}
-        {/* {mounted && (
-          <Button variant="ghost" size="icon" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-            {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-            <span className="sr-only">Toggle theme</span>
-          </Button>
-        )} */}
+        {/* Dark Mode Toggle Placeholder - would go here */}
 
         {user && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="relative h-9 w-9 rounded-full">
-                <Avatar className="h-9 w-9">
+                <Avatar className="h-9 w-9 border border-border"> {/* Added subtle border to avatar */}
                   <AvatarImage src={user.avatar || `https://placehold.co/100x100.png?text=${getInitials(user.name)}`} alt={user.name || 'User Avatar'} data-ai-hint="profile avatar" />
                   <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
                 </Avatar>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="bg-popover text-popover-foreground">
-              <DropdownMenuLabel>
-                <div className="font-medium">{user.name}</div>
-                <div className="text-xs text-muted-foreground">{user.email}</div>
+            <DropdownMenuContent align="end" className="bg-popover text-popover-foreground w-56"> {/* Added w-56 */}
+              <DropdownMenuLabel className="font-normal">
+                <div className="flex flex-col space-y-1">
+                  <p className="text-sm font-medium leading-none">{user.name}</p>
+                  <p className="text-xs leading-none text-muted-foreground">
+                    {user.email}
+                  </p>
+                </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild className="focus:bg-accent focus:text-accent-foreground">
                 <Link href="/settings" className="flex items-center gap-2">
-                  <Settings className="h-4 w-4" />
+                  <Settings className="h-4 w-4 text-muted-foreground" />
                   Settings
                 </Link>
               </DropdownMenuItem>
@@ -109,5 +106,4 @@ export default function AppHeader() {
     </header>
   );
 }
-
     
