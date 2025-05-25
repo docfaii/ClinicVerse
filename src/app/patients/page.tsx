@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription as DialogDescriptionComponent } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PlusCircle, Users, Search, ListFilter, AlertTriangle, CalendarCheck2, FlaskConical, Edit, Trash2 } from "lucide-react";
+import { PlusCircle, Users, Search, ListFilter, AlertTriangle, CalendarClock, FlaskConical, Edit, Trash2 } from "lucide-react";
 import type { PatientVisit, PaymentDetail, LabWorkItem } from "@/types";
 import { VisitStatus, PaymentMode, LabWorkStatus, UserRole } from "@/types";
 import AddEditVisitForm from "@/components/patients/AddEditVisitForm";
@@ -25,7 +25,7 @@ export const calculateTotalPaid = (payments: PaymentDetail[] | undefined): numbe
 
 export const getPaymentStatus = (totalBill: number, payments: PaymentDetail[] | undefined): string => {
   const totalPaid = calculateTotalPaid(payments);
-  if (totalBill === 0 && totalPaid === 0) return "N/A";
+  if (totalBill === 0 && totalPaid === 0) return "N/A"; // Or "No Charge"
   if (totalPaid >= totalBill) return "Paid";
   if (totalPaid > 0) return "Partially Paid";
   return "Unpaid";
@@ -96,6 +96,7 @@ export default function PatientsPage() {
       nextAppointmentDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
+      aiSuggestedActions: "Schedule 6-month recall. Monitor #15 for potential sensitivity."
     },
     {
       id: "3",
@@ -104,7 +105,7 @@ export default function PatientsPage() {
       date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
       reason: "Consultation for Crown",
       treatmentsPerformed: ["Consultation", "Impression for Crown #3"],
-      clinicianNotes: "Patient needs crown on #3. Impression taken and sent to lab.",
+      clinicianNotes: "Patient needs crown on #3. Impression taken and sent to lab. Discussed material options.",
       paymentDetails: [{ id: "pd4", amountPaid: 50, paymentMode: PaymentMode.Cash, paymentDate: new Date().toISOString() }],
       totalBillAmount: 800,
       labWorkItems: [
@@ -121,7 +122,7 @@ export default function PatientsPage() {
       date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
       reason: "Toothache",
       treatmentsPerformed: ["Extraction #18"],
-      clinicianNotes: "Patient requested extraction. Procedure uneventful.",
+      clinicianNotes: "Patient requested extraction. Procedure uneventful. Post-op care discussed.",
       paymentDetails: [],
       totalBillAmount: 200,
       labWorkItems: [],
@@ -136,7 +137,7 @@ export default function PatientsPage() {
       date: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
       reason: "Regular Checkup",
       treatmentsPerformed: ["Scaling and Polishing"],
-      clinicianNotes: "No major issues, advised on better brushing technique.",
+      clinicianNotes: "No major issues, advised on better brushing technique. Slight gingivitis localized to lower anteriors.",
       paymentDetails: [{ id: "pd5", amountPaid: 120, paymentMode: PaymentMode.Card, paymentDate: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString() }],
       totalBillAmount: 120,
       labWorkItems: [],
@@ -152,9 +153,9 @@ export default function PatientsPage() {
       date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
       reason: "Emergency - Chipped Tooth",
       treatmentsPerformed: ["Temporary Filling"],
-      clinicianNotes: "Patient fell, chipped UL1. Temporary filling placed. Needs permanent restoration.",
+      clinicianNotes: "Patient fell, chipped UL1. Temporary filling placed. Needs permanent restoration. Explained options: composite bonding or veneer.",
       paymentDetails: [{ id: "pd6", amountPaid: 75, paymentMode: PaymentMode.Cash, paymentDate: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString() }],
-      totalBillAmount: 75,
+      totalBillAmount: 75, // This might be only for temp filling
       labWorkItems: [],
       status: VisitStatus.FollowUpNeeded,
       followUpRequired: true,
@@ -214,8 +215,8 @@ export default function PatientsPage() {
 
   const handleViewChange = (value: string) => {
     setActiveView(value as ActiveView);
-    setCurrentPage(1); // Reset to first page on view change
-    // Keep searchTerm as is, user might want to search within the new view
+    setCurrentPage(1); 
+    setSearchTerm(''); // Reset search on view change for clarity
   };
 
   const filteredAndSortedVisits = useMemo(() => {
@@ -306,8 +307,8 @@ export default function PatientsPage() {
         </div>
         <Card className="shadow-lg animate-pulse border">
             <CardHeader className="border-b px-4 py-3 md:px-6 md:py-4">
-                <Skeleton className="h-10 w-full rounded-md" /> {/* TabsList placeholder */}
-                <div className="flex items-center gap-2 mt-4">
+                <Skeleton className="h-10 w-full rounded-md mb-4" /> {/* TabsList placeholder */}
+                <div className="flex items-center gap-2">
                     <Search className="h-5 w-5 text-muted-foreground" />
                     <Skeleton className="h-9 w-full max-w-sm rounded-md" /> {/* Search input placeholder */}
                 </div>
@@ -315,14 +316,12 @@ export default function PatientsPage() {
             <CardContent className="p-0">
                 <div className="space-y-2 p-4">
                     <div className="hidden md:flex justify-between py-2 border-b">
-                        <Skeleton className="h-6 w-[80px]" />
                         {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-6 flex-1 mx-1" />)}
                         <Skeleton className="h-6 w-[80px] mx-1" />
                     </div>
                     {[...Array(ITEMS_PER_PAGE)].map((_, i) => (
                         <div key={i} className="flex items-center space-x-2 md:space-x-4 p-2 md:p-4 border-b">
-                            <Skeleton className="h-10 w-10 rounded-full" />
-                            <Skeleton className="h-4 flex-1" />
+                            <Skeleton className="h-4 flex-1" /> {/* Removed image skeleton */}
                             <Skeleton className="h-4 flex-1 hidden sm:table-cell" />
                             <Skeleton className="h-4 flex-1 hidden md:table-cell" />
                             <Skeleton className="h-4 flex-1 hidden md:table-cell" />
@@ -376,7 +375,7 @@ export default function PatientsPage() {
                 <AlertTriangle className="h-3.5 w-3.5" /> Pending Cases
               </TabsTrigger>
               <TabsTrigger value="followUp" className="gap-1 text-xs sm:text-sm">
-                <CalendarCheck2 className="h-3.5 w-3.5" /> Follow-up
+                <CalendarClock className="h-3.5 w-3.5" /> Follow-up
               </TabsTrigger>
               <TabsTrigger value="pendingLabWork" className="gap-1 text-xs sm:text-sm">
                 <FlaskConical className="h-3.5 w-3.5" /> Pending Lab
@@ -406,7 +405,7 @@ export default function PatientsPage() {
               onSort={handleSort}
             />
           ) : (
-            <div className="text-center p-8 min-h-[200px] flex flex-col items-center justify-center border-2 border-dashed border-muted rounded-b-lg">
+            <div className="text-center p-8 min-h-[200px] flex flex-col items-center justify-center border-t">
               <Users className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
               <CardTitle className="text-xl mb-2">No Patient Visits Found</CardTitle>
               <CardDescription className="text-muted-foreground mb-4">
