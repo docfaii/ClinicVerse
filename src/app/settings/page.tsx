@@ -25,6 +25,7 @@ import { useForm, Controller, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 
 
 type DropdownCategory = {
@@ -736,5 +737,3 @@ export default function SettingsPage() {
     </>
   );
 }
-
-    
